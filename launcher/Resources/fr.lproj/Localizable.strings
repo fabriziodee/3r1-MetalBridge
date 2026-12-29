@@ -108,3 +108,16 @@
 "error.balancedProfile" = "Le profil Équilibré est absent du moteur.";
 "error.recommendedProfile" = "La configuration Recommandée est absente du moteur.";
 "error.framegenUnsupported" = "Le moteur sélectionné ne prend pas en charge la génération d’images.";
+"engine.install" = "Installer le moteur inclus";
+"engine.use" = "Utiliser le moteur inclus";
+"engine.appleToolkit" = "Apple Game Porting Toolkit";
+"engine.chooseToolkit" = "Sélectionnez le DMG du Game Porting Toolkit 4.0 bêta 4 ou ultérieur téléchargé chez Apple.";
+"engine.checking" = "Vérification du moteur inclus…";
+"engine.unpacking" = "Extraction du moteur VIctory…";
+"engine.addingToolkit" = "Importation des composants du kit Apple…";
+"engine.testing" = "Initialisation de Wine et test du moteur…";
+"engine.ready" = "VIctory est installé et prêt.";
+"error.toolkitInvalid" = "Choisissez un DMG compatible du Game Porting Toolkit téléchargé chez Apple.";
+"error.engineBundleMissing" = "Le paquet du moteur VIctory est absent de cette version.";
+"error.engineBundleInvalid" = "Le contrôle d’intégrité du moteur inclus a échoué.";
+"error.engineSetupFailed" = "L’installation du moteur a échoué. Consultez Détails pour la sortie de l’installateur.";

@@ -1,18 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
-# Keep readable English on the CLI and send message IDs to the app.
-message() {
-    local type=$1 key=$2 text=$3 detail=${4:-}
-    printf '%s\n' "$text"
-    if [[ ${METALBRIDGE_UI:-0} == 1 ]]; then
-        printf 'METALBRIDGE_%s\t%s' "$type" "$key"
-        [[ -z "$detail" ]] || printf '\t%s' "$detail"
-        printf '\n'
-    fi
-}
-fail() { message ERROR "$@" >&2; exit 1; }
-announce() { message STATUS "$@"; }
+src=$(cd -- "$(dirname -- "$0")" && pwd -P)
+source "$src/driver-messages.sh"
 
 [[ $# -ge 4 ]] || fail error.usage 'Usage: metalbridge.sh check|play|describe ENGINE GAME.exe controller|mouse [options]'
 action=$1
@@ -66,7 +56,7 @@ case "$jobs" in ""|1|2|3|4|5|6|7|8) ;; *) fail error.threads 'Shader preparation
 case "$custom_output" in 1280x720|1664x936|1920x1080|2560x1440|3840x2160) ;; *) fail error.resolution 'Unsupported output resolution.' ;; esac
 case "$custom_render" in 0.5|0.58|0.666667|0.75|1) ;; *) fail error.scale 'Unsupported internal resolution scale.' ;; esac
 
-source "$(cd -- "$(dirname -- "$0")" && pwd -P)/profiles.sh"
+source "$src/profiles.sh"
 
 [[ $(uname -m) == arm64 ]] || fail error.appleSilicon 'Run MetalBridge natively on an Apple Silicon Mac.'
 version=$(sw_vers -productVersion)
@@ -106,7 +96,12 @@ esac
 
 state="$HOME/Library/Application Support/3r1 MetalBridge"
 engine_key=$( { printf '%s\n' "$engine"; cat "$manifest"; } | shasum -a 256 | cut -d ' ' -f 1)
-session="$state/$engine_key"
+# The installed package already has a managed Wine prefix and can run in
+# place. Externally selected engines retain the existing isolated-copy path.
+case "$engine" in
+    "$state"/Engines/*/engine) session="${engine%/engine}" ;;
+    *) session="$state/$engine_key" ;;
+esac
 prefix="$session/prefix"
 cache="$session/metal-cache"
 logs="$HOME/Library/Logs/3r1 MetalBridge"

@@ -108,3 +108,16 @@
 "error.balancedProfile" = "In der Engine fehlt das Profil „Ausgewogen“.";
 "error.recommendedProfile" = "In der Engine fehlt die empfohlene Konfiguration.";
 "error.framegenUnsupported" = "Die gewählte Engine unterstützt keine Frame-Generierung.";
+"engine.install" = "Mitgelieferte Engine installieren";
+"engine.use" = "Mitgelieferte Engine verwenden";
+"engine.appleToolkit" = "Apple Game Porting Toolkit";
+"engine.chooseToolkit" = "Wähle das von Apple geladene DMG von Game Porting Toolkit 4.0 Beta 4 oder neuer aus.";
+"engine.checking" = "Mitgelieferte Engine wird geprüft…";
+"engine.unpacking" = "Die VIctory-Engine wird entpackt…";
+"engine.addingToolkit" = "Komponenten aus dem Apple-Toolkit werden importiert…";
+"engine.testing" = "Wine wird initialisiert und die Engine geprüft…";
+"engine.ready" = "VIctory ist installiert und bereit.";
+"error.toolkitInvalid" = "Wähle ein kompatibles, von Apple geladenes Game Porting Toolkit-DMG aus.";
+"error.engineBundleMissing" = "In dieser Version fehlt das VIctory-Engine-Paket.";
+"error.engineBundleInvalid" = "Die Integritätsprüfung der mitgelieferten Engine ist fehlgeschlagen.";
+"error.engineSetupFailed" = "Die Engine-Installation ist fehlgeschlagen. Öffne die Details für die Installationsausgabe.";

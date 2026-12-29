@@ -38,7 +38,8 @@ struct Settings: Codable {
         let local = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/ZverDVD/engine").path
         let defaults = UserDefaults.standard
-        engine = defaults.string(forKey: "engine") ??
+        let bundled = BundledEngine.included.flatMap { $0.isPrepared ? $0.engineURL.path : nil }
+        engine = defaults.string(forKey: "engine") ?? bundled ??
             (FileManager.default.fileExists(atPath: local + "/target/engine/engine.json") ? local : "")
         if let oldGame = defaults.string(forKey: "game"), FileManager.default.fileExists(atPath: oldGame) {
             game = oldGame
@@ -95,6 +96,18 @@ final class Launcher: ObservableObject {
     private var job: Process?
     private var previewRevision = 0
 
+    private enum Operation {
+        case check, play, setup(BundledEngine)
+
+        var initialStatus: String {
+            switch self {
+            case .check: "status.checking"
+            case .play: "status.preparing"
+            case .setup: "engine.checking"
+            }
+        }
+    }
+
     init() {
         let data = UserDefaults.standard.data(forKey: "launcher-settings")
         settings = data.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
@@ -119,6 +132,34 @@ final class Launcher: ObservableObject {
         if engine { settings.engine = url.path } else { settings.game = url.path }
         failure = false
         status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
+    }
+
+    func configureEngine() {
+        guard !busy, let bundled = BundledEngine.included else { return }
+        if bundled.isPrepared {
+            selectPreparedEngine(bundled)
+            return
+        }
+        guard let installer = Bundle.main.url(forResource: "engine-setup", withExtension: "sh") else {
+            showError(LocalizedMessage("error.engineBundleMissing"))
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        if let dmg = UTType(filenameExtension: "dmg") { panel.allowedContentTypes = [dmg] }
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.message = LanguageCatalog.text("engine.chooseToolkit", language: language)
+        panel.prompt = LanguageCatalog.text("engine.install", language: language)
+        guard panel.runModal() == .OK, let toolkit = panel.url else { return }
+        start(installer, arguments: [toolkit.path], operation: .setup(bundled), workspace: nil)
+    }
+
+    private func selectPreparedEngine(_ bundled: BundledEngine) {
+        settings.engine = bundled.engineURL.path
+        failure = false
+        status = LocalizedMessage("engine.ready")
     }
 
     func refreshProfile() {
@@ -155,8 +196,6 @@ final class Launcher: ObservableObject {
     func run(check: Bool) {
         guard !busy, settings.hasPaths else { return }
         guard let script else { showError(LocalizedMessage("error.scriptMissing")); return }
-        let task = Process()
-        let pipe = Pipe()
         var args = [check ? "check" : "play"] + settings.arguments
         var workspace: URL?
         if !check && settings.prewarm {
@@ -170,8 +209,14 @@ final class Launcher: ObservableObject {
             skipURL = temporary.appendingPathComponent("skip-shaders")
             args += ["--skip-file", temporary.appendingPathComponent("skip-shaders").path]
         }
+        start(script, arguments: args, operation: check ? .check : .play, workspace: workspace)
+    }
+
+    private func start(_ script: URL, arguments: [String], operation: Operation, workspace: URL?) {
+        let task = Process()
+        let pipe = Pipe()
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
-        task.arguments = [script.path] + args
+        task.arguments = [script.path] + arguments
         task.environment = ProcessInfo.processInfo.environment.merging(["METALBRIDGE_UI": "1"]) { _, app in app }
         task.standardOutput = pipe
         task.standardError = pipe
@@ -190,7 +235,7 @@ final class Launcher: ObservableObject {
         progress = nil
         canSkipShaders = false
         everyLine = ""
-        status = LocalizedMessage(check ? "status.checking" : "status.preparing")
+        status = LocalizedMessage(operation.initialStatus)
 
         let temporary = workspace
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -203,11 +248,10 @@ final class Launcher: ObservableObject {
                 if let newline = pending.lastIndex(of: 10) {
                     let lines = String(decoding: pending[...newline], as: UTF8.self).split(whereSeparator: \.isNewline)
                     pending.removeSubrange(...newline)
-                    if !check {
-                        for line in lines where line.hasPrefix("METALBRIDGE_STATUS\t") || line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") {
-                            let update = String(line)
-                            DispatchQueue.main.async { [weak self] in self?.updateStatus(update) }
-                        }
+                    for line in lines where line.hasPrefix("METALBRIDGE_STATUS\t") ||
+                        line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") || line.hasPrefix("STEP ") {
+                        let update = String(line)
+                        DispatchQueue.main.async { [weak self] in self?.updateStatus(update) }
                     }
                 } else if pending.count > 32768 { pending.removeAll(keepingCapacity: true) }
             }
@@ -215,12 +259,20 @@ final class Launcher: ObservableObject {
             if let temporary { try? FileManager.default.removeItem(at: temporary) }
             let text = String(decoding: tail, as: UTF8.self)
             let code = task.terminationStatus
-            DispatchQueue.main.async { [weak self] in self?.finish(check: check, code: code, text: text) }
+            DispatchQueue.main.async { [weak self] in self?.finish(operation: operation, code: code, text: text) }
         }
     }
 
     private func updateStatus(_ line: String) {
-        if line.contains("translating the shaders before") {
+        if line.hasPrefix("STEP ") {
+            switch line.split(separator: " ").dropFirst().first {
+            case "1", "2": status = LocalizedMessage("engine.checking")
+            case "3": status = LocalizedMessage("engine.unpacking")
+            case "4": status = LocalizedMessage("engine.addingToolkit")
+            case "5": status = LocalizedMessage("engine.testing")
+            default: break
+            }
+        } else if line.contains("translating the shaders before") {
             canSkipShaders = skipURL != nil
             progress = nil
             status = LocalizedMessage("status.warmingShaders")
@@ -259,7 +311,7 @@ final class Launcher: ObservableObject {
         } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
     }
 
-    private func finish(check: Bool, code: Int32, text: String) {
+    private func finish(operation: Operation, code: Int32, text: String) {
         job = nil
         busy = false
         LaunchDelegate.running = false
@@ -269,9 +321,24 @@ final class Launcher: ObservableObject {
         let lines = text.split(whereSeparator: \.isNewline).map(String.init)
         everyLine = lines.filter { !$0.hasPrefix("METALBRIDGE_") }.joined(separator: "\n")
         if code == 0 {
-            status = LocalizedMessage(check ? "status.checked" : "status.finished")
+            switch operation {
+            case .check: status = LocalizedMessage("status.checked")
+            case .play: status = LocalizedMessage("status.finished")
+            case .setup(let bundled): selectPreparedEngine(bundled)
+            }
         } else {
-            let message = lines.reversed().lazy.compactMap { self.driverMessage($0, type: "ERROR") }.first
+            var message = lines.reversed().lazy.compactMap { self.driverMessage($0, type: "ERROR") }.first
+            if message == nil, case .setup = operation {
+                let upstream = lines.last { $0.hasPrefix("ERROR ") }
+                switch upstream {
+                case "ERROR toolkit", "ERROR toolkit_old":
+                    message = LocalizedMessage("error.toolkitInvalid")
+                case "ERROR running":
+                    message = LocalizedMessage("error.sessionExists")
+                default:
+                    message = LocalizedMessage("error.engineSetupFailed")
+                }
+            }
             showError(message ?? LocalizedMessage("error.launchFailed", String(code)))
         }
     }
@@ -320,7 +387,7 @@ struct MetalBridgeApp: App {
     @NSApplicationDelegateAdaptor(LaunchDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("3r1 MetalBridge", id: "launcher") {
+        Window("3r1Metal", id: "launcher") {
             LauncherView()
         }
         .defaultSize(width: 940, height: 720)

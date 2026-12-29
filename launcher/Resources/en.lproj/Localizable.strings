@@ -108,3 +108,16 @@
 "error.balancedProfile" = "The engine is missing the Balanced profile.";
 "error.recommendedProfile" = "The engine is missing the Recommended configuration.";
 "error.framegenUnsupported" = "The selected engine does not support frame generation.";
+"engine.install" = "Install included engine";
+"engine.use" = "Use included engine";
+"engine.appleToolkit" = "Apple Game Porting Toolkit";
+"engine.chooseToolkit" = "Select the Game Porting Toolkit 4.0 beta 4 or later DMG from Apple.";
+"engine.checking" = "Checking the included engine…";
+"engine.unpacking" = "Unpacking the VIctory engine…";
+"engine.addingToolkit" = "Adding components from your Apple toolkit…";
+"engine.testing" = "Initializing Wine and testing the engine…";
+"engine.ready" = "VIctory is installed and ready.";
+"error.toolkitInvalid" = "Choose a compatible Game Porting Toolkit DMG from Apple.";
+"error.engineBundleMissing" = "This build is missing the included VIctory engine package.";
+"error.engineBundleInvalid" = "The included engine failed its integrity check.";
+"error.engineSetupFailed" = "Engine setup failed. Open Details for the installer output.";
