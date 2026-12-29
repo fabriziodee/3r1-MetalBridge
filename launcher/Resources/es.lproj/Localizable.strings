@@ -32,7 +32,7 @@
 "advanced.standard" = "Estándar";
 "advanced.stable" = "Estable";
 "advanced.diagnostics" = "Diagnóstico";
-"advanced.stableDescription" = "Estable usa las mismas opciones que el perfil estándar de ZverDVD.";
+"advanced.stableDescription" = "Estable usa los ajustes estándar del perfil seleccionado.";
 "advanced.diagnosticsDescription" = "Registra los tiempos de CPU, GPU y de las colas de renderizado.";
 "advanced.framegen" = "Generación de fotogramas";
 "advanced.hdr" = "HDR";

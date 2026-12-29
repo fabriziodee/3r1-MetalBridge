@@ -31,7 +31,7 @@ struct LauncherView: View {
     private var hero: some View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("3r1Metal")
+                Text("3r1 MetalBridge")
                     .font(.system(size: 36, weight: .semibold)).tracking(-1.6)
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)

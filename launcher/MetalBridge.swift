@@ -387,7 +387,7 @@ struct MetalBridgeApp: App {
     @NSApplicationDelegateAdaptor(LaunchDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("3r1Metal", id: "launcher") {
+        Window("3r1 MetalBridge", id: "launcher") {
             LauncherView()
         }
         .defaultSize(width: 940, height: 720)

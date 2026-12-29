@@ -6,11 +6,11 @@ output=${1:-"$src/build"}
 engine_archive=${2:-}
 mkdir -p "$output"
 output=$(cd -- "$output" && pwd -P)
-app="$output/3r1Metal.app"
+app="$output/3r1 MetalBridge.app"
 stage=$(mktemp -d "$output/.metalbridge.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 
-bundle="$stage/3r1Metal.app"
+bundle="$stage/3r1 MetalBridge.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 module_cache=${CLANG_MODULE_CACHE_PATH:-"$stage/module-cache"}
 CLANG_MODULE_CACHE_PATH="$module_cache" swiftc -target arm64-apple-macos27.0 -parse-as-library -O -framework AppKit -framework SwiftUI \

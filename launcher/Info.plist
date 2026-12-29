@@ -13,9 +13,9 @@
   <key>LSMinimumSystemVersion</key>
   <string>27.0</string>
   <key>CFBundleName</key>
-  <string>3r1Metal</string>
+  <string>3r1 MetalBridge</string>
   <key>CFBundleDisplayName</key>
-  <string>3r1Metal</string>
+  <string>3r1 MetalBridge</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

@@ -32,7 +32,7 @@
 "advanced.standard" = "Standard";
 "advanced.stable" = "Stable";
 "advanced.diagnostics" = "Diagnostics";
-"advanced.stableDescription" = "Stable uses the same switches as ZverDVD’s standard profile.";
+"advanced.stableDescription" = "Stable uses the standard settings for the selected preset.";
 "advanced.diagnosticsDescription" = "Logs CPU, GPU and render queue timings.";
 "advanced.framegen" = "Frame generation";
 "advanced.hdr" = "HDR";
