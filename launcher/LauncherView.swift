@@ -31,7 +31,7 @@ struct LauncherView: View {
     private var hero: some View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("3r1 MetalBridge")
+                Text("3r1Metal")
                     .font(.system(size: 36, weight: .semibold)).tracking(-1.6)
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
@@ -134,6 +134,18 @@ struct LauncherView: View {
             }
             panel {
                 pathRow(t("path.engine"), path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
+                if let bundled = BundledEngine.included, launcher.settings.engine != bundled.engineURL.path {
+                    HStack {
+                        Button(bundled.isPrepared ? t("engine.use") : t("engine.install")) {
+                            launcher.configureEngine()
+                        }
+                        if !bundled.isPrepared {
+                            Link(t("engine.appleToolkit"), destination: BundledEngine.toolkitPage)
+                        }
+                    }
+                    .controlSize(.small)
+                    .padding(.leading, 36)
+                }
                 Divider()
                 pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
                 Divider()

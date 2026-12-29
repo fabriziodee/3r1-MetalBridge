@@ -1,19 +1,22 @@
-# 3r1 MetalBridge Launcher
+# 3r1Metal launcher
 
-A native macOS launcher for starting a locally installed VIctory engine with the ZverDVD graphics presets on Apple Silicon.
+3r1Metal is a native macOS launcher with an included VIctory engine for Apple Silicon. It requires macOS 27 or later.
 
 ## Quick start
 
-1. Install the Xcode Command Line Tools if needed with `xcode-select --install`.
-2. From the repository root, run `bash launcher/build.sh`.
-3. Open `launcher/build/3r1 MetalBridge.app`. Choose your prepared VIctory engine and the executable of a title you are authorized to run.
-4. Choose the preset, controls and console. Select **Check** to check the engine and arguments, then **Play** to start.
+1. Download the release ZIP, extract it and open **3r1Metal.app**.
+2. Select **Apple Game Porting Toolkit** to visit Apple’s site. Obtain the Game Porting Toolkit 4.0 beta 4 or later DMG.
+3. Choose **Install included engine** and select that DMG. 3r1Metal verifies and unpacks the included VIctory engine, imports the Apple components from the selected disk image, initializes Wine and checks the Metal bridge.
+4. Choose the executable from your authorized game installation, then choose the preset, controls and console. Click **Check**, then **Play**.
 
-The app requires an Apple Silicon Mac with macOS 27 or later and a prepared engine containing its `target/engine/engine.json` manifest, ARM64 Wine and the runtime for the selected input. **Controller** uses ARM64EC. **Mouse and keyboard** uses x86-64 with direct input. Both use native Metal. The reference engine for preflight is VIctory 0.6.0, commit `ff89b363769acb470ea652d3d30c1cc8a2444788`.
+The release bundles the standalone VIctory 0.6.0 ARM64 engine from Animacustoms. 3r1Metal handles setup without a separate ZverDVD app. **Choose VIctory engine** also supports an existing prepared ARM64 engine, including a previous installation. **Controller** uses ARM64EC. **Mouse and keyboard** uses x86-64 with direct input. Both use native Metal.
+
+[Engine credits and corresponding source](../launcher/vendor/victory/README.md) · [Apple Game Porting Toolkit](https://developer.apple.com/games/game-porting-toolkit/)
+
 
 ## Interface language
 
-MetalBridge starts with the first supported language in macOS’s preferred language list. The launcher includes English, Italian, Spanish, French, German and Brazilian Portuguese. English is the fallback. In the **Launch** section, use the **Language** menu to change the interface immediately or return to **System language**. MetalBridge remembers this selection on your Mac.
+3r1Metal starts with the first supported language in macOS’s preferred language list. The launcher includes English, Italian, Spanish, French, German and Brazilian Portuguese. English is the fallback. In the **Launch** section, use the **Language** menu to change the interface immediately or return to **System language**. 3r1Metal remembers this selection on your Mac.
 
 The menu changes the launcher’s interface and its own messages. The game and VIctory logs keep their original language, and system dialogs follow macOS. To contribute a translation, add a `Resources/<language>.lproj/Localizable.strings` catalog under `launcher/` based on the English file, then run `bash launcher/test-localization.sh`.
 
@@ -40,9 +43,17 @@ Use **Open logs** for engine logs and the shader preparation report. **Check** p
 
 ## Local state
 
-On the first launch, MetalBridge copies the local engine into its own Application Support folder and initializes a Wine prefix. Allow disk space for the engine, Wine and shader cache. MetalBridge reuses its own prefix and cache across runs with the same engine installation. Existing ZverDVD saves are stored in that launcher's prefix. **Data and saves** opens the MetalBridge state folder.
+The included engine and its Wine prefix are set up in the launcher's Application Support folder. An externally selected engine is copied into its own session folder on first use. Allow disk space for the engine, Wine and shader cache. Each engine installation retains its own prefix and cache. **Data and saves** opens the state folder. The 3r1Metal name change retains the launcher’s existing configuration and state paths. Existing ZverDVD saves live in that app’s prefix.
 
-## CLI and verification
+## Build, CLI and verification
+
+With Xcode Command Line Tools installed, run `bash launcher/build.sh` to build the app for an existing engine. To build the bundled release, pass the verified [upstream engine archive](https://github.com/Animacustoms/ZverDVD/releases/download/zverdvd-v0.6.0/ZverDVD-engine-0.6.0-arm64.tar.xz) as the second argument.
+
+```bash
+bash launcher/build.sh launcher/build /path/to/ZverDVD-engine-0.6.0-arm64.tar.xz
+```
+
+The build produces `3r1Metal.app`.
 
 ```bash
 bash launcher/metalbridge.sh check "/path/to/engine" "/path/to/game.exe" mouse \
