@@ -1,0 +1,329 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+enum Preset: String, CaseIterable, Codable, Identifiable {
+    case speed, balanced, recommended, quality, custom
+
+    var id: String { rawValue }
+    var name: String { rawValue.capitalized }
+    var symbol: String {
+        switch self {
+        case .speed: "bolt"
+        case .balanced: "dial.medium"
+        case .recommended: "star"
+        case .quality: "viewfinder"
+        case .custom: "slider.horizontal.3"
+        }
+    }
+    var subtitleKey: String { "preset.\(rawValue).description" }
+}
+
+struct Settings: Codable {
+    var preset: Preset = .speed
+    var engine = ""
+    var game = ""
+    var input = "controller"
+    var console = "series-s"
+    var hdr = "auto"
+    var framegen = "auto"
+    var dualsense = "auto"
+    var variant = "standard"
+    var output = "1664x936"
+    var render = "0.666667"
+    var prewarm = false
+    var jobs = ""
+
+    init() {
+        let local = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/ZverDVD/engine").path
+        let defaults = UserDefaults.standard
+        engine = defaults.string(forKey: "engine") ??
+            (FileManager.default.fileExists(atPath: local + "/target/engine/engine.json") ? local : "")
+        if let oldGame = defaults.string(forKey: "game"), FileManager.default.fileExists(atPath: oldGame) {
+            game = oldGame
+        }
+        input = defaults.bool(forKey: "mouse") ? "mouse" : "controller"
+    }
+
+    var hasPaths: Bool { !engine.isEmpty && !game.isEmpty }
+
+    var arguments: [String] {
+        let wantsHDR = hdr == "on" || (hdr == "auto" && preset == .recommended)
+        let display = NSScreen.screens.first
+        let capableDisplay = (display?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) >= 2.5
+        let manifest = URL(fileURLWithPath: engine).appendingPathComponent("target/engine/engine.json")
+        let data = try? Data(contentsOf: manifest)
+        let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let capableEngine = (json?["knows"] as? [String])?.contains("hdr") == true
+        return [engine, game, input, "--preset", preset.rawValue, "--console", console,
+                "--hdr", wantsHDR && capableDisplay && capableEngine ? "on" : "off",
+                "--framegen", framegen, "--dualsense", input == "mouse" ? "off" : dualsense, "--variant", variant,
+                "--output", output, "--render", render,
+                "--prewarm", prewarm ? "1" : "0", "--jobs", jobs]
+    }
+}
+
+struct ProfilePreview: Equatable {
+    let output: String
+    let render: String
+}
+
+final class Launcher: ObservableObject {
+    @Published var settings: Settings {
+        didSet {
+            if let data = try? JSONEncoder().encode(settings) {
+                UserDefaults.standard.set(data, forKey: "launcher-settings")
+            }
+            refreshProfile()
+        }
+    }
+    @Published var preferredLanguage = LanguageCatalog.initialPreference {
+        didSet { UserDefaults.standard.set(preferredLanguage, forKey: LanguageCatalog.preferenceKey) }
+    }
+    var language: String { LanguageCatalog.resolve(preferredLanguage) }
+    @Published var showAdvanced = false
+    @Published var showDetails = false
+    @Published private(set) var profile: ProfilePreview?
+    @Published private(set) var everyLine = ""
+    @Published private(set) var status = LocalizedMessage("status.selectPaths")
+    @Published private(set) var progress: Double?
+    @Published private(set) var failure = false
+    @Published private(set) var busy = false
+    @Published private(set) var canSkipShaders = false
+    private var skipURL: URL?
+    private var job: Process?
+    private var previewRevision = 0
+
+    init() {
+        let data = UserDefaults.standard.data(forKey: "launcher-settings")
+        settings = data.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
+    }
+
+    func choosePath(engine: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = engine
+        panel.canChooseFiles = !engine
+        panel.allowsMultipleSelection = false
+        if !engine, let windowsExecutable = UTType(filenameExtension: "exe") {
+            panel.allowedContentTypes = [windowsExecutable]
+        }
+        panel.prompt = LanguageCatalog.text("button.select", language: language)
+        let path = engine ? settings.engine : settings.game
+        if !path.isEmpty {
+            let previous = URL(fileURLWithPath: path, isDirectory: engine)
+            panel.directoryURL = engine ? previous : previous.deletingLastPathComponent()
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if engine { settings.engine = url.path } else { settings.game = url.path }
+        failure = false
+        status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
+    }
+
+    func refreshProfile() {
+        guard let script, !settings.engine.isEmpty else { profile = nil; return }
+        previewRevision += 1
+        let revision = previewRevision
+        let args = ["describe"] + settings.arguments
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let task = Process()
+            let output = Pipe()
+            task.executableURL = URL(fileURLWithPath: "/bin/bash")
+            task.arguments = [script.path] + args
+            task.standardOutput = output
+            task.standardError = FileHandle.nullDevice
+            var result: ProfilePreview?
+            if (try? task.run()) != nil {
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                let columns = String(decoding: data, as: UTF8.self).split(separator: "\t")
+                if task.terminationStatus == 0, columns.count == 3 {
+                    result = ProfilePreview(output: String(columns[0]), render: String(columns[1]))
+                }
+            }
+            let preview = result
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.previewRevision == revision else { return }
+                self.profile = preview
+            }
+        }
+    }
+
+    private var script: URL? { Bundle.main.url(forResource: "metalbridge", withExtension: "sh") }
+
+    func run(check: Bool) {
+        guard !busy, settings.hasPaths else { return }
+        guard let script else { showError(LocalizedMessage("error.scriptMissing")); return }
+        let task = Process()
+        let pipe = Pipe()
+        var args = [check ? "check" : "play"] + settings.arguments
+        var workspace: URL?
+        if !check && settings.prewarm {
+            let temporary = FileManager.default.temporaryDirectory
+                .appendingPathComponent("metalbridge-launch.\(UUID().uuidString)", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false,
+                                                        attributes: [.posixPermissions: 0o700])
+            } catch { showError(LocalizedMessage("error.system", error.localizedDescription)); return }
+            workspace = temporary
+            skipURL = temporary.appendingPathComponent("skip-shaders")
+            args += ["--skip-file", temporary.appendingPathComponent("skip-shaders").path]
+        }
+        task.executableURL = URL(fileURLWithPath: "/bin/bash")
+        task.arguments = [script.path] + args
+        task.environment = ProcessInfo.processInfo.environment.merging(["METALBRIDGE_UI": "1"]) { _, app in app }
+        task.standardOutput = pipe
+        task.standardError = pipe
+        do {
+            try task.run()
+        } catch {
+            if let workspace { try? FileManager.default.removeItem(at: workspace) }
+            skipURL = nil
+            showError(LocalizedMessage("error.system", error.localizedDescription))
+            return
+        }
+        job = task
+        busy = true
+        LaunchDelegate.running = true
+        failure = false
+        progress = nil
+        canSkipShaders = false
+        everyLine = ""
+        status = LocalizedMessage(check ? "status.checking" : "status.preparing")
+
+        let temporary = workspace
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            var tail = Data()
+            var pending = Data()
+            while let chunk = try? pipe.fileHandleForReading.read(upToCount: 4096), !chunk.isEmpty {
+                tail.append(chunk)
+                if tail.count > 32768 { tail.removeFirst(tail.count - 32768) }
+                pending.append(chunk)
+                if let newline = pending.lastIndex(of: 10) {
+                    let lines = String(decoding: pending[...newline], as: UTF8.self).split(whereSeparator: \.isNewline)
+                    pending.removeSubrange(...newline)
+                    if !check {
+                        for line in lines where line.hasPrefix("METALBRIDGE_STATUS\t") || line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") {
+                            let update = String(line)
+                            DispatchQueue.main.async { [weak self] in self?.updateStatus(update) }
+                        }
+                    }
+                } else if pending.count > 32768 { pending.removeAll(keepingCapacity: true) }
+            }
+            task.waitUntilExit()
+            if let temporary { try? FileManager.default.removeItem(at: temporary) }
+            let text = String(decoding: tail, as: UTF8.self)
+            let code = task.terminationStatus
+            DispatchQueue.main.async { [weak self] in self?.finish(check: check, code: code, text: text) }
+        }
+    }
+
+    private func updateStatus(_ line: String) {
+        if line.contains("translating the shaders before") {
+            canSkipShaders = skipURL != nil
+            progress = nil
+            status = LocalizedMessage("status.warmingShaders")
+        } else if line.hasPrefix("forjavi-play: shaders: ") {
+            let detail = line.dropFirst("forjavi-play: shaders: ".count)
+            if let range = detail.range(of: #"[0-9]+%"#, options: .regularExpression),
+               let percentage = Double(detail[range].dropLast()) {
+                progress = min(1, percentage / 100)
+                status = LocalizedMessage("status.shaderPercent", String(Int(percentage)))
+            } else {
+                status = LocalizedMessage("status.warmingShaders")
+            }
+        } else if line.contains("translate ahead:") {
+            progress = nil
+            canSkipShaders = false
+            if line.contains("FAILED") || line.contains("STOPPED") || line.contains("not begun") {
+                status = LocalizedMessage("status.shadersIncomplete")
+            } else if line.contains("skipped") {
+                status = LocalizedMessage("status.shadersSkipped")
+            } else {
+                status = LocalizedMessage("status.shadersDone")
+            }
+        } else if line.hasPrefix("ForjaVI ") {
+            status = LocalizedMessage("status.started")
+        } else if let message = driverMessage(line, type: "STATUS") {
+            status = message
+        }
+    }
+
+    func skipShaders() {
+        guard canSkipShaders, let skipURL else { return }
+        do {
+            try Data().write(to: skipURL, options: .atomic)
+            canSkipShaders = false
+            status = LocalizedMessage("status.skippingShaders")
+        } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
+    }
+
+    private func finish(check: Bool, code: Int32, text: String) {
+        job = nil
+        busy = false
+        LaunchDelegate.running = false
+        progress = nil
+        canSkipShaders = false
+        skipURL = nil
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+        everyLine = lines.filter { !$0.hasPrefix("METALBRIDGE_") }.joined(separator: "\n")
+        if code == 0 {
+            status = LocalizedMessage(check ? "status.checked" : "status.finished")
+        } else {
+            let message = lines.reversed().lazy.compactMap { self.driverMessage($0, type: "ERROR") }.first
+            showError(message ?? LocalizedMessage("error.launchFailed", String(code)))
+        }
+    }
+
+    func openFolder(logs: Bool) {
+        let component = logs ? "Library/Logs/3r1 MetalBridge" : "Library/Application Support/3r1 MetalBridge"
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(component)
+        do {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(url)
+        } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
+    }
+
+    private func driverMessage(_ line: String, type: String) -> LocalizedMessage? {
+        let fields = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+        guard fields.count >= 2, fields[0] == "METALBRIDGE_\(type)" else { return nil }
+        return fields.count == 3 ? LocalizedMessage(String(fields[1]), String(fields[2])) :
+            LocalizedMessage(String(fields[1]))
+    }
+
+    private func showError(_ message: LocalizedMessage) {
+        failure = true
+        status = message
+    }
+}
+
+final class LaunchDelegate: NSObject, NSApplicationDelegate {
+    static var running = false
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard Self.running else { return .terminateNow }
+        let alert = NSAlert()
+        let saved = UserDefaults.standard.string(forKey: LanguageCatalog.preferenceKey) ?? LanguageCatalog.system
+        let language = LanguageCatalog.resolve(saved)
+        alert.messageText = LanguageCatalog.text("quit.title", language: language)
+        alert.informativeText = LanguageCatalog.text("quit.message", language: language)
+        alert.addButton(withTitle: LanguageCatalog.text("button.done", language: language))
+        alert.runModal()
+        sender.windows.first?.makeKeyAndOrderFront(nil)
+        return .terminateCancel
+    }
+}
+
+@main
+struct MetalBridgeApp: App {
+    @NSApplicationDelegateAdaptor(LaunchDelegate.self) private var delegate
+
+    var body: some Scene {
+        Window("3r1 MetalBridge", id: "launcher") {
+            LauncherView()
+        }
+        .defaultSize(width: 940, height: 720)
+        .windowResizability(.contentMinSize)
+    }
+}

@@ -1,0 +1,67 @@
+#!/bin/bash
+set -euo pipefail
+
+src=$(cd -- "$(dirname -- "$0")" && pwd -P)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/metalbridge-localization.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+app="$tmp/CatalogTests.app/Contents"
+mkdir -p "$app/MacOS" "$app/Resources"
+cp -R "$src"/Resources/*.lproj "$app/Resources/"
+cat > "$app/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleExecutable</key><string>CatalogTests</string>
+<key>CFBundleIdentifier</key><string>io.github.fabriziodee.metalbridge.catalogtests</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+PLIST
+cat > "$tmp/CatalogTests.swift" <<'SWIFT'
+import Foundation
+
+@main
+struct CatalogTests {
+    static func main() throws {
+        let locales = LanguageCatalog.supported
+        precondition(Set(locales).isSuperset(of: ["en", "it", "es", "fr", "de", "pt-BR"]))
+        precondition(LanguageCatalog.resolve("system", preferred: ["es-MX"]) == "es")
+        precondition(LanguageCatalog.resolve("system", preferred: ["pt_PT"]) == "pt-BR")
+        precondition(LanguageCatalog.resolve("system", preferred: ["ja-JP", "fr-CA"]) == "fr")
+        precondition(LanguageCatalog.resolve("system", preferred: ["ja-JP"]) == "en")
+        precondition(LanguageCatalog.resolve("it", preferred: ["en-GB"]) == "it")
+        precondition(LanguageCatalog.text("button.play", language: "it") == "Gioca")
+        precondition(LanguageCatalog.text("button.play", language: "en") == "Play")
+        precondition(LanguageCatalog.text("button.play", language: "ja") == "Play")
+        precondition(LocalizedMessage("status.shaderPercent", "25").text("de").contains("25 %"))
+        precondition(LocalizedMessage("error.runtimeMissing", "x86_64").text("fr").contains("x86_64"))
+
+        func catalog(_ language: String) throws -> [String: String] {
+            let resource = Bundle.main.resourceURL!.appendingPathComponent("\(language).lproj/Localizable.strings")
+            let data = try Data(contentsOf: resource)
+            let plist = try PropertyListSerialization.propertyList(from: data, format: nil)
+            return plist as! [String: String]
+        }
+        let english = try catalog("en")
+        for locale in locales {
+            let values = try catalog(locale)
+            precondition(Set(values.keys) == Set(english.keys), "Incomplete catalog: \(locale)")
+            for (key, value) in values {
+                let pattern = "%(?:[0-9]+\\$)?@|%%"
+                let format = try NSRegularExpression(pattern: pattern)
+                func matches(_ text: String) -> [String] {
+                    format.matches(in: text, range: NSRange(text.startIndex..., in: text))
+                        .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+                }
+                precondition(!value.isEmpty && matches(value) == matches(english[key]!),
+                             "Invalid format in \(locale): \(key)")
+                precondition(LanguageCatalog.text(key, language: locale) == value, "Unloaded translation: \(locale) \(key)")
+            }
+        }
+        print("Language selection, fallback and \(english.count) strings passed for \(locales.count) catalogs.")
+    }
+}
+SWIFT
+CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-"$tmp/module-cache"}" swiftc -parse-as-library \
+    "$src/Localization.swift" "$tmp/CatalogTests.swift" -o "$app/MacOS/CatalogTests"
+"$app/MacOS/CatalogTests"

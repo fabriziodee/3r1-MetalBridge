@@ -1,0 +1,329 @@
+import SwiftUI
+
+struct LauncherView: View {
+    @StateObject private var launcher = Launcher()
+    private let accent = Color(red: 0.39, green: 0.87, blue: 0.76)
+    private let deep = Color(red: 0.045, green: 0.09, blue: 0.10)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    hero
+                    HStack(alignment: .top, spacing: 22) {
+                        presets.frame(width: 248)
+                        setup.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(24)
+            }
+            Divider()
+            footer.padding(.horizontal, 24).padding(.vertical, 16)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(minWidth: 850, minHeight: 700)
+        .onAppear { launcher.refreshProfile() }
+        .environment(\.locale, Locale(identifier: launcher.language))
+        .sheet(isPresented: $launcher.showAdvanced) { advancedSheet }
+        .sheet(isPresented: $launcher.showDetails) { detailsSheet }
+    }
+
+    private var hero: some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("3r1 MetalBridge")
+                    .font(.system(size: 36, weight: .semibold)).tracking(-1.6)
+                    .foregroundStyle(.white)
+                    .accessibilityAddTraits(.isHeader)
+                Label(t("hero.metal"), systemImage: "cpu")
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(accent)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                signal(t("hero.render"), sizeText(launcher.profile?.render))
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(accent.opacity(0.65))
+                    .padding(.horizontal, 16)
+                signal(t("video.output"), sizeText(launcher.profile?.output))
+            }
+            .padding(.vertical, 15).padding(.horizontal, 19)
+            .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 19)
+                .fill(LinearGradient(colors: [deep, Color(red: 0.06, green: 0.24, blue: 0.24)],
+                                     startPoint: .bottomLeading, endPoint: .topTrailing))
+        }
+    }
+
+    private func signal(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.caption).foregroundStyle(.white.opacity(0.7))
+            Text(value).font(.system(size: 16, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.white).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sizeText(_ size: String?) -> String {
+        size?.replacingOccurrences(of: "x", with: " × ") ?? "—"
+    }
+
+    private var presets: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            heading(t("preset.heading"))
+                .padding(.bottom, 3)
+            ForEach(Preset.allCases) { preset in
+                presetButton(preset)
+            }
+        }
+        .disabled(launcher.busy)
+    }
+
+    private func presetButton(_ preset: Preset) -> some View {
+        let selected = launcher.settings.preset == preset
+        return Button {
+            launcher.settings.preset = preset
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: preset.symbol)
+                    .font(.system(size: 17, weight: .medium))
+                    .frame(width: 34, height: 34)
+                    .foregroundStyle(selected ? deep : Color.primary)
+                    .background(selected ? accent : Color.primary.opacity(0.06),
+                                in: RoundedRectangle(cornerRadius: 9))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(presetName(preset)).font(.system(size: 14, weight: .semibold))
+                    Text(t(preset.subtitleKey)).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 2)
+                if selected { Image(systemName: "checkmark").font(.caption.weight(.semibold)) }
+            }
+            .padding(.vertical, 9).padding(.horizontal, 10)
+            .background(selected ? accent.opacity(0.19) : Color.primary.opacity(0.035),
+                        in: RoundedRectangle(cornerRadius: 11))
+            .overlay {
+                RoundedRectangle(cornerRadius: 11)
+                    .strokeBorder(selected ? accent.opacity(0.75) : Color.primary.opacity(0.06), lineWidth: 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 11))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(presetName(preset))
+        .accessibilityHint(t(preset.subtitleKey))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var setup: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                heading(t("launch.heading"))
+                Spacer(minLength: 10)
+                Picker(t("language.title"), selection: $launcher.preferredLanguage) {
+                    Text(t("language.system")).tag(LanguageCatalog.system)
+                    ForEach(LanguageCatalog.supported, id: \.self) { language in
+                        Text(LanguageCatalog.nativeName(language)).tag(language)
+                    }
+                }
+                .fixedSize()
+                .accessibilityLabel(t("language.title"))
+            }
+            panel {
+                pathRow(t("path.engine"), path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
+                Divider()
+                pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
+                Divider()
+                HStack(spacing: 14) {
+                    Picker(t("input.heading"), selection: $launcher.settings.input) {
+                        Text(t("input.controller")).tag("controller")
+                        Text(t("input.mouse")).tag("mouse")
+                    }
+                    Picker(t("console.heading"), selection: $launcher.settings.console) {
+                        Text("Series S").tag("series-s")
+                        Text("Series X").tag("series-x")
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            if launcher.settings.preset == .custom {
+                panel { customOptions }
+            }
+            panel {
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkle").font(.system(size: 18)).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(t("shaders.prepare")).font(.subheadline.weight(.semibold))
+                        Text(t("shaders.description"))
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                    Toggle(t("shaders.prepare"), isOn: $launcher.settings.prewarm)
+                        .labelsHidden().toggleStyle(.switch)
+                        .accessibilityLabel(t("shaders.prepare"))
+                }
+            }
+            Button { launcher.showAdvanced = true } label: {
+                Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
+            }
+            .buttonStyle(.link)
+        }
+        .disabled(launcher.busy)
+    }
+
+    private func pathRow(_ label: String, path: String, symbol: String, engine: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).frame(width: 24).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label).font(.subheadline.weight(.semibold))
+                Text(path.isEmpty ? t("path.empty") : path)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle).help(path)
+            }
+            Spacer(minLength: 6)
+            Button(t("button.choose")) { launcher.choosePath(engine: engine) }
+                .accessibilityLabel(engine ? t("path.chooseEngine") : t("path.chooseGame"))
+        }
+    }
+
+    private var customOptions: some View {
+        HStack(spacing: 14) {
+            Picker(t("video.output"), selection: $launcher.settings.output) {
+                Text("720p").tag("1280x720")
+                Text("936p").tag("1664x936")
+                Text("1080p").tag("1920x1080")
+                Text("1440p").tag("2560x1440")
+                Text("2160p").tag("3840x2160")
+            }
+            Picker(t("video.scale"), selection: $launcher.settings.render) {
+                Text("50%").tag("0.5")
+                Text("58%").tag("0.58")
+                Text("67%").tag("0.666667")
+                Text("75%").tag("0.75")
+                Text("100%").tag("1")
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let progress = launcher.progress { ProgressView(value: progress) }
+            HStack(spacing: 10) {
+                if launcher.busy && launcher.progress == nil {
+                    ProgressView().controlSize(.small)
+                } else if launcher.failure {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+                Text(launcher.status.text(launcher.language))
+                    .font(.callout)
+                    .foregroundStyle(launcher.failure ? Color.primary : Color.secondary)
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                if launcher.canSkipShaders {
+                    Button(t("shaders.skip")) { launcher.skipShaders() }
+                }
+                Button(t("button.logs")) { launcher.openFolder(logs: true) }
+                if !launcher.everyLine.isEmpty {
+                    Button(t("button.details")) { launcher.showDetails = true }
+                }
+                Button(t("button.check")) { launcher.run(check: true) }
+                    .disabled(launcher.busy || !launcher.settings.hasPaths)
+                Button { launcher.run(check: false) } label: {
+                    Label(t("button.play"), systemImage: "play.fill").padding(.horizontal, 6)
+                }
+                .buttonStyle(.borderedProminent).tint(deep)
+                .disabled(launcher.busy || !launcher.settings.hasPaths)
+                .keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.large)
+        }
+    }
+
+    private var advancedSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            heading(t("advanced.heading"))
+            Form {
+                Picker(t("advanced.profile"), selection: $launcher.settings.variant) {
+                    Text(t("advanced.standard")).tag("standard")
+                    Text(t("advanced.stable")).tag("stable")
+                    Text(t("advanced.diagnostics")).tag("diagnostics")
+                }
+                if launcher.settings.variant == "stable" {
+                    Text(t("advanced.stableDescription"))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if launcher.settings.variant == "diagnostics" {
+                    Text(t("advanced.diagnosticsDescription"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                triState(t("advanced.framegen"), selection: $launcher.settings.framegen)
+                triState(t("advanced.hdr"), selection: $launcher.settings.hdr)
+                triState(t("advanced.dualsense"), selection: $launcher.settings.dualsense)
+                    .disabled(launcher.settings.input == "mouse")
+                Picker(t("advanced.shaderThreads"), selection: $launcher.settings.jobs) {
+                    Text(t("advanced.automatic")).tag("")
+                    ForEach(1...8, id: \.self) { Text(String($0)).tag(String($0)) }
+                }
+            }
+            Text(t("advanced.hdrDescription"))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button(t("button.saves")) { launcher.openFolder(logs: false) }
+                Spacer()
+                Button(t("button.done")) { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+
+    private var detailsSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            heading(t("session.details"))
+            ScrollView {
+                Text(launcher.everyLine)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack {
+                Button(t("button.logs")) { launcher.openFolder(logs: true) }
+                Spacer()
+                Button(t("button.done")) { launcher.showDetails = false }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 650, minHeight: 390)
+    }
+
+    private func triState(_ label: String, selection: Binding<String>) -> some View {
+        Picker(label, selection: selection) {
+            Text(t("option.auto")).tag("auto")
+            Text(t("option.on")).tag("on")
+            Text(t("option.off")).tag("off")
+        }
+    }
+
+    private func presetName(_ preset: Preset) -> String {
+        preset == .speed ? preset.name : t("preset.\(preset.rawValue).name")
+    }
+
+    private func t(_ key: String) -> String { LanguageCatalog.text(key, language: launcher.language) }
+
+    private func heading(_ title: String) -> some View {
+        Text(title).font(.system(size: 18, weight: .semibold))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func panel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 13, content: content)
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+            .overlay {
+                RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary.opacity(0.07))
+            }
+    }
+}
