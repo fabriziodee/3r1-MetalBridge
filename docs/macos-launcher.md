@@ -17,7 +17,7 @@ Speed uses the engine's `zverdvd_eco` profile, renders at 896 × 504, outputs at
 
 On first play, MetalBridge copies the engine to its own Application Support folder and initializes a fresh Wine prefix. Allow disk space for the engine, Wine and shader cache. Previous saves remain in the original prefix. Start with a new save or import a backup into the MetalBridge prefix after Wine has initialized and the game is closed.
 
-**Apri log** opens `~/Library/Logs/3r1 MetalBridge`. **Verifica** uses the engine's dry-run mode to verify the components and arguments without starting the title. It does not initialize or test a Wine prefix. The launcher and preflight are verified on the M1 Max; gameplay performance through this app still needs a comparable run.
+**Apri log** opens `~/Library/Logs/3r1 MetalBridge`. **Verifica** uses the engine's dry-run mode to verify the components and arguments without starting the title. It does not initialize or test a Wine prefix. The app and both CLI preflight paths were verified on an M1 Max with a synthetic title path. Gameplay performance through this app still needs a comparable run.
 
 ## CLI preflight
 

@@ -1,6 +1,6 @@
 import AppKit
 
-final class MetalBridge: NSObject, NSApplicationDelegate {
+final class MetalBridge: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let settings = UserDefaults.standard
     private let enginePath = NSTextField(labelWithString: "")
     private let gamePath = NSTextField(labelWithString: "")
@@ -16,7 +16,9 @@ final class MetalBridge: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         enginePath.stringValue = settings.string(forKey: "engine") ?? suggestedEngine()
-        gamePath.stringValue = settings.string(forKey: "game") ?? ""
+        if let game = settings.string(forKey: "game"), FileManager.default.fileExists(atPath: game) {
+            gamePath.stringValue = game
+        }
         controls.addItems(withTitles: ["Controller", "Mouse e tastiera"])
         controls.selectItem(at: settings.bool(forKey: "mouse") ? 1 : 0)
         controls.target = self
@@ -64,7 +66,17 @@ final class MetalBridge: NSObject, NSApplicationDelegate {
                           styleMask: [.titled, .closable, .miniaturizable],
                           backing: .buffered, defer: false)
         window.title = "3r1 MetalBridge"
+        window.delegate = self
         window.contentView = content
+
+        let mainMenu = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Esci da 3r1 MetalBridge",
+                        action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+        NSApp.mainMenu = mainMenu
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -74,12 +86,16 @@ final class MetalBridge: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard process != nil else { return .terminateNow }
+        return windowShouldClose(window) ? .terminateNow : .terminateCancel
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard process != nil else { return true }
         let alert = NSAlert()
         alert.messageText = "Sessione in corso"
         alert.informativeText = "Attendi la verifica o chiudi il gioco prima di uscire dal launcher."
         alert.runModal()
-        return .terminateCancel
+        return false
     }
 
     private func suggestedEngine() -> String {
@@ -127,7 +143,7 @@ final class MetalBridge: NSObject, NSApplicationDelegate {
         field.toolTip = field.stringValue
         field.setAccessibilityLabel(title)
         field.textColor = .secondaryLabelColor
-        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.widthAnchor.constraint(equalToConstant: 330).isActive = true
         picker.setAccessibilityLabel("Scegli " + title.lowercased())
         return row([caption(title), field, picker])
     }
