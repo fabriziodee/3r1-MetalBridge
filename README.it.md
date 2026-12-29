@@ -23,6 +23,17 @@ Apple Silicon · CrossOver · D3DMetal</p>
 >
 > Consulta la [politica di sicurezza](SECURITY.md).
 
+## Anteprima del launcher macOS
+
+Compila l’app **3r1 MetalBridge** dalla radice del repository:
+
+```bash
+bash launcher/build.sh
+open "launcher/build/3r1 MetalBridge.app"
+```
+
+Seleziona un motore VIctory già preparato in locale e l’eseguibile del gioco. Premi **Verifica** per controllare la configurazione prima dell’avvio. Il preset Speed usa Metal nativo, renderizza a 896 × 504 e mostra l’immagine a 1664 × 936. La [guida del launcher](docs/macos-launcher.md) descrive i requisiti, i comandi e i percorsi dei salvataggi.
+
 ## Wave 15.1 — Stato del progetto · 6 dicembre 2026
 
 MetalBridge è un progetto sperimentale di compatibilità grafica su Apple Silicon mediante CrossOver e D3DMetal, distinto da un port nativo. Il profilo Graphics V5 resta il riferimento; Wave 13, 14.1 e 15.1 sono profili sperimentali su main ([PR #48](https://github.com/fabriziodee/3r1-MetalBridge/pull/48)). Wave 16 è in bozza ([PR #54](https://github.com/fabriziodee/3r1-MetalBridge/pull/54)), non una release validata.
