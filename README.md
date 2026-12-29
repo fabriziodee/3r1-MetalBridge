@@ -32,7 +32,7 @@ bash launcher/build.sh
 open "launcher/build/3r1 MetalBridge.app"
 ```
 
-Select a locally prepared VIctory engine, choose your title executable and use **Verifica** to check the setup before launching. The Speed preset uses native Metal, an internal render resolution of 896 × 504, and output at 1664 × 936. See the [launcher guide](docs/macos-launcher.md) for requirements, controls and saved-game locations.
+Select a locally prepared VIctory engine and a title executable. **Speed** is the default, with Balanced, Recommended, Quality and Custom also available. Enable **Prepara gli shader prima di giocare** to translate shaders into the cache ahead of play. The launcher includes video, input and console settings plus CPU and GPU diagnostics. See the [launcher guide](docs/macos-launcher.md) for requirements and local state.
 
 ## Wave 15.1 — Project status · December 6, 2026
 

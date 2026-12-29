@@ -1,0 +1,90 @@
+#!/bin/bash
+# Resolve the launch settings from the locally installed VIctory profile lists.
+# Read values as data. The profile files are never evaluated as shell code.
+
+profile_value() {
+    local key=$1
+    shift
+    awk -v key="$key=" '
+        index($0, key) == 1 { sub(/\r$/, ""); print substr($0, length(key) + 1); found=1; exit }
+        END { if (!found) exit 1 }
+    ' "$@" 2>/dev/null
+}
+
+append_profile_value() {
+    local key=$1 value
+    shift
+    if value=$(profile_value "$key" "$@"); then
+        graphics+=("$key=$value")
+    fi
+}
+
+resolve_profile() {
+    local root=$1 memory=$2 key
+    local config="$root/tools/macos" recommended
+    recommended="$config/zverdvd/play-now.txt"
+    local main="$config/profile-zverdvd.txt" eco="$config/profile-zverdvd_eco.txt"
+    local layers
+    graphics=()
+    profile=zverdvd
+    case "$preset" in
+        speed|balanced) profile=zverdvd_eco ;;
+        recommended) if [[ $memory -gt 0 && $memory -le 25769803776 ]]; then profile=zverdvd_eco; fi ;;
+    esac
+    [[ -r "$main" ]] || fail 'Nel motore manca il profilo grafico principale.'
+    layers=("$main")
+    if [[ $profile == zverdvd_eco ]]; then
+        [[ -r "$eco" ]] || fail 'Nel motore manca il profilo Balanced.'
+        layers=("$eco" "$main")
+    fi
+    if [[ $preset == recommended ]]; then
+        [[ -r "$recommended" ]] || fail 'Nel motore manca la configurazione Recommended.'
+        if [[ $profile == zverdvd ]]; then
+            layers=("$recommended" "${layers[@]}")
+            for key in VICTORY_LOD_SCALE VICTORY_TRAFFIC_DENSITY VICTORY_CROWD_DENSITY VICTORY_METAL_ALIAS_MOST; do
+                append_profile_value "$key" "$recommended"
+            done
+        fi
+        for key in VICTORY_PRESENT_SCALE VICTORY_PRESENT_FIT; do
+            append_profile_value "$key" "$recommended"
+        done
+    fi
+    output=$(profile_value VICTORY_OUTPUT "${layers[@]}" || printf '1920x1080')
+    ui_size=$(profile_value VICTORY_UI_SIZE "${layers[@]}" || printf '%s' "$output")
+    render=$(profile_value VICTORY_FFX_SCALE "${layers[@]}" || true)
+    case "$preset" in
+        speed) render=$(profile_value VICTORY_FFX_SCALE "$config/zverdvd/speed.txt" || printf '896x504') ;;
+        custom)
+            output=$custom_output
+            ui_size=$output
+            render=$custom_render
+            ;;
+    esac
+    graphics+=("VICTORY_OUTPUT=$output" "VICTORY_UI_SIZE=$ui_size")
+    [[ -z "$render" ]] || graphics+=("VICTORY_FFX_SCALE=$render")
+    if [[ $framegen == on || ( $framegen == auto && $preset == recommended ) ]]; then
+        [[ -r "$recommended" ]] && profile_value VICTORY_FRAMEGEN "$recommended" >/dev/null ||
+            fail 'Il motore selezionato non offre la generazione dei fotogrammi.'
+        for key in VICTORY_FRAMEGEN VICTORY_FRAMEGEN_PACE VICTORY_FRAMEGEN_READY VICTORY_FRAMEGEN_EDGE VICTORY_FRAMEGEN_RIM; do
+            append_profile_value "$key" "$recommended"
+        done
+    fi
+    if [[ $dualsense == on || ( $dualsense == auto && $preset == recommended && $mouse == 0 ) ]]; then
+        graphics+=(VICTORY_DUALSENSE=1 VICTORY_DS_TRIGGERS=1 VICTORY_DS_RUMBLE=1 VICTORY_DS_HAPTICS=1)
+    fi
+    if [[ $variant == diagnostics ]]; then
+        graphics+=(VICTORY_METAL_CPU_TIMES=1 VICTORY_METAL_GPU_TIMES=1 VICTORY_METAL_QUEUE_STATS=1)
+    fi
+    [[ $hdr != on ]] || graphics+=(VICTORY_HDR=1)
+}
+
+show_profile() {
+    local displayed_render=$render
+    if [[ "$render" != *x* ]]; then
+        displayed_render=$(awk -v size="$output" -v scale="$render" 'BEGIN {
+            split(size, side, "x"); if (scale == "") scale=2/3;
+            printf "%dx%d", int(side[1]*scale+0.001), int(side[2]*scale+0.001);
+        }')
+    fi
+    printf '%s\t%s\t%s\n' "$output" "$displayed_render" "$profile"
+}

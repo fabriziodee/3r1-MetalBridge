@@ -32,7 +32,7 @@ bash launcher/build.sh
 open "launcher/build/3r1 MetalBridge.app"
 ```
 
-Seleziona un motore VIctory già preparato in locale e l’eseguibile del gioco. Premi **Verifica** per controllare la configurazione prima dell’avvio. Il preset Speed usa Metal nativo, renderizza a 896 × 504 e mostra l’immagine a 1664 × 936. La [guida del launcher](docs/macos-launcher.md) descrive i requisiti, i comandi e i percorsi dei salvataggi.
+Seleziona un motore VIctory già preparato in locale e l’eseguibile del gioco. **Speed** è il preset predefinito. Puoi scegliere anche Balanced, Recommended, Quality e Custom. Attiva **Prepara gli shader prima di giocare** per tradurre gli shader nella cache prima dell’avvio. Il launcher include impostazioni video, comandi, console e diagnostica CPU e GPU. Consulta la [guida del launcher](docs/macos-launcher.md) per i requisiti e i percorsi dei dati locali.
 
 ## Wave 15.1 — Stato del progetto · 6 dicembre 2026
 

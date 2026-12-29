@@ -1,28 +1,47 @@
 # 3r1 MetalBridge Launcher
 
-A native macOS app for starting a locally installed VIctory engine with the Speed profile on Apple Silicon.
+A native macOS launcher for starting a locally installed VIctory engine with the ZverDVD graphics presets on Apple Silicon.
 
 ## Quick start
 
 1. Install the Xcode Command Line Tools if needed with `xcode-select --install`.
 2. From the repository root, run `bash launcher/build.sh`.
-3. Open `launcher/build/3r1 MetalBridge.app`. Choose the folder of your prepared VIctory engine and the executable of a title you are authorized to run.
-4. Choose **Controller** or **Mouse e tastiera**, then select **Verifica** to check the engine and launch command. Use **Gioca** to start.
+3. Open `launcher/build/3r1 MetalBridge.app`. Choose your prepared VIctory engine and the executable of a title you are authorized to run.
+4. Choose the preset, controls and console. Select **Verifica** to check the engine and arguments, then **Gioca** to start.
 
-The app currently runs macOS 27 or later with an Apple Silicon engine that supplies the `target/engine/engine.json` manifest, ARM64 Wine and the runtime for the selected input. **Controller** uses ARM64EC. **Mouse e tastiera** uses x86-64 and `direct` input. Both use the native Metal backend. The reference engine for preflight is VIctory 0.6.0, commit `ff89b363769acb470ea652d3d30c1cc8a2444788`.
+The app requires an Apple Silicon Mac with macOS 27 or later and a prepared engine containing its `target/engine/engine.json` manifest, ARM64 Wine and the runtime for the selected input. **Controller** uses ARM64EC. **Mouse e tastiera** uses x86-64 with direct input. Both use native Metal. The reference engine for preflight is VIctory 0.6.0, commit `ff89b363769acb470ea652d3d30c1cc8a2444788`.
 
-## Speed
+## Graphics presets
 
-Speed uses the engine's `zverdvd_eco` profile, renders at 896 × 504, outputs at 1664 × 936 and selects Series S. That configuration comes from the existing ZverDVD engine and profile. The launcher source and interface are part of MetalBridge. Engine components and title data come from the user's local installation.
+The launcher reads the local engine's profile lists. These are the reference sizes for VIctory 0.6.0.
 
-On first play, MetalBridge copies the engine to its own Application Support folder and initializes a fresh Wine prefix. Allow disk space for the engine, Wine and shader cache. Previous saves remain in the original prefix. Start with a new save or import a backup into the MetalBridge prefix after Wine has initialized and the game is closed.
+| Preset | Internal rendering | Output |
+| --- | --- | --- |
+| Speed (default) | 896 × 504 | 1664 × 936 |
+| Balanced | 1024 × 576 | 1664 × 936 |
+| Recommended | 1152 × 648 from above 24 GiB, 1024 × 576 up to 24 GiB | 1664 × 936 |
+| Quality | 1280 × 720 by default | 1920 × 1080 |
+| Custom | 50% to 100% of the selected output | 720p, 936p, 1080p, 1440p or 2160p |
 
-**Apri log** opens `~/Library/Logs/3r1 MetalBridge`. **Verifica** uses the engine's dry-run mode to verify the components and arguments without starting the title. It does not initialize or test a Wine prefix. The app and both CLI preflight paths were verified on an M1 Max with a synthetic title path. Gameplay performance through this app still needs a comparable run.
+**Impostazioni avanzate** includes Stable, which follows the selected preset's standard switches, and Diagnostics, which logs CPU, GPU and queue timing. Frame generation and DualSense follow the selected preset in Auto. HDR requires matching support in the local engine and display. The manual Custom preset exposes output and internal scaling.
 
-## CLI preflight
+## Shader preparation
+
+Enable **Prepara gli shader prima di giocare** to have the local engine translate shaders into its cache before starting. The launcher shows progress as the engine reports it. **Salta shader** asks the engine to finish the current preparation phase and start using the cache it has built so far. The game translates remaining shaders during play. Metal pipeline compilation can still happen on first use. Automatic thread selection follows the engine's settings. Set a limit from one to eight threads in **Impostazioni avanzate**.
+
+Use **Apri log** for engine logs and the shader preparation report. **Verifica** previews the selected launch configuration without starting the title or preparing shaders.
+
+## Local state
+
+On the first launch, MetalBridge copies the local engine into its own Application Support folder and initializes a Wine prefix. Allow disk space for the engine, Wine and shader cache. MetalBridge reuses its own prefix and cache across runs with the same engine installation. Existing ZverDVD saves are stored in that launcher's prefix. **Dati e salvataggi** opens the MetalBridge state folder.
+
+## CLI and verification
 
 ```bash
-bash launcher/metalbridge.sh check "/path/to/engine" "/path/to/game.exe" mouse
+bash launcher/metalbridge.sh check "/path/to/engine" "/path/to/game.exe" mouse \
+  --preset balanced --prewarm 1 --jobs 4
+
+bash launcher/test-profiles.sh
 ```
 
-Use `controller` for ARM64EC. Files remain local; the repository contains the app and build scripts.
+The four-argument CLI still selects Speed and Series S. Use `controller` for ARM64EC or `mouse` for x86-64. The profile tests use synthetic configuration files and no game data. A successful preflight establishes that the launch configuration resolves. Performance and shader preparation time still depend on testing with an authorized installation.

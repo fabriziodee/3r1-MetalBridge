@@ -11,10 +11,12 @@ trap 'rm -rf -- "$stage"' EXIT
 
 bundle="$stage/3r1 MetalBridge.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
-CLANG_MODULE_CACHE_PATH="$stage/module-cache" swiftc -O -framework AppKit \
-    "$src/MetalBridge.swift" -o "$bundle/Contents/MacOS/MetalBridge"
-cp "$src/metalbridge.sh" "$bundle/Contents/Resources/metalbridge.sh"
+module_cache=${CLANG_MODULE_CACHE_PATH:-"$stage/module-cache"}
+CLANG_MODULE_CACHE_PATH="$module_cache" swiftc -target arm64-apple-macos27.0 -parse-as-library -O -framework AppKit -framework SwiftUI \
+    "$src/MetalBridge.swift" "$src/LauncherView.swift" -o "$bundle/Contents/MacOS/MetalBridge"
+cp "$src/metalbridge.sh" "$src/profiles.sh" "$bundle/Contents/Resources/"
 cp "$src/Info.plist" "$bundle/Contents/Info.plist"
+CLANG_MODULE_CACHE_PATH="$module_cache" swift "$src/MakeIcon.swift" "$bundle/Contents/Resources/MetalBridge.icns"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
 if [[ -e "$app" ]]; then

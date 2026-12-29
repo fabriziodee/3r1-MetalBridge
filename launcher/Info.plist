@@ -6,14 +6,18 @@
   <string>MetalBridge</string>
   <key>CFBundleIdentifier</key>
   <string>io.github.fabriziodee.metalbridge</string>
+  <key>CFBundleIconFile</key>
+  <string>MetalBridge.icns</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>27.0</string>
   <key>CFBundleName</key>
   <string>3r1 MetalBridge</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
+  <string>0.2.0</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>2</string>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>
