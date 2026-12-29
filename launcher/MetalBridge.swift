@@ -16,15 +16,7 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
         case .custom: "slider.horizontal.3"
         }
     }
-    var subtitle: String {
-        switch self {
-        case .speed: "Priorità alla fluidità"
-        case .balanced: "Carico grafico moderato"
-        case .recommended: "Adattato alla memoria del Mac"
-        case .quality: "Più definizione a schermo"
-        case .custom: "Risoluzione e scala manuali"
-        }
-    }
+    var subtitleKey: String { "preset.\(rawValue).description" }
 }
 
 struct Settings: Codable {
@@ -86,11 +78,15 @@ final class Launcher: ObservableObject {
             refreshProfile()
         }
     }
+    @Published var preferredLanguage = LanguageCatalog.initialPreference {
+        didSet { UserDefaults.standard.set(preferredLanguage, forKey: LanguageCatalog.preferenceKey) }
+    }
+    var language: String { LanguageCatalog.resolve(preferredLanguage) }
     @Published var showAdvanced = false
     @Published var showDetails = false
     @Published private(set) var profile: ProfilePreview?
     @Published private(set) var everyLine = ""
-    @Published private(set) var status = ""
+    @Published private(set) var status = LocalizedMessage("status.selectPaths")
     @Published private(set) var progress: Double?
     @Published private(set) var failure = false
     @Published private(set) var busy = false
@@ -102,7 +98,7 @@ final class Launcher: ObservableObject {
     init() {
         let data = UserDefaults.standard.data(forKey: "launcher-settings")
         settings = data.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
-        status = settings.hasPaths ? "Pronto per la verifica." : "Seleziona il motore e l’eseguibile del gioco."
+        status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
     }
 
     func choosePath(engine: Bool) {
@@ -113,7 +109,7 @@ final class Launcher: ObservableObject {
         if !engine, let windowsExecutable = UTType(filenameExtension: "exe") {
             panel.allowedContentTypes = [windowsExecutable]
         }
-        panel.prompt = "Seleziona"
+        panel.prompt = LanguageCatalog.text("button.select", language: language)
         let path = engine ? settings.engine : settings.game
         if !path.isEmpty {
             let previous = URL(fileURLWithPath: path, isDirectory: engine)
@@ -122,7 +118,7 @@ final class Launcher: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if engine { settings.engine = url.path } else { settings.game = url.path }
         failure = false
-        status = settings.hasPaths ? "Pronto per la verifica." : "Seleziona il motore e l’eseguibile del gioco."
+        status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
     }
 
     func refreshProfile() {
@@ -158,7 +154,7 @@ final class Launcher: ObservableObject {
 
     func run(check: Bool) {
         guard !busy, settings.hasPaths else { return }
-        guard let script else { showError("Lo script manca dall’app."); return }
+        guard let script else { showError(LocalizedMessage("error.scriptMissing")); return }
         let task = Process()
         let pipe = Pipe()
         var args = [check ? "check" : "play"] + settings.arguments
@@ -169,13 +165,14 @@ final class Launcher: ObservableObject {
             do {
                 try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false,
                                                         attributes: [.posixPermissions: 0o700])
-            } catch { showError(error.localizedDescription); return }
+            } catch { showError(LocalizedMessage("error.system", error.localizedDescription)); return }
             workspace = temporary
             skipURL = temporary.appendingPathComponent("skip-shaders")
             args += ["--skip-file", temporary.appendingPathComponent("skip-shaders").path]
         }
         task.executableURL = URL(fileURLWithPath: "/bin/bash")
         task.arguments = [script.path] + args
+        task.environment = ProcessInfo.processInfo.environment.merging(["METALBRIDGE_UI": "1"]) { _, app in app }
         task.standardOutput = pipe
         task.standardError = pipe
         do {
@@ -183,7 +180,7 @@ final class Launcher: ObservableObject {
         } catch {
             if let workspace { try? FileManager.default.removeItem(at: workspace) }
             skipURL = nil
-            showError(error.localizedDescription)
+            showError(LocalizedMessage("error.system", error.localizedDescription))
             return
         }
         job = task
@@ -193,7 +190,7 @@ final class Launcher: ObservableObject {
         progress = nil
         canSkipShaders = false
         everyLine = ""
-        status = check ? "Verifica in corso…" : "Preparazione della sessione…"
+        status = LocalizedMessage(check ? "status.checking" : "status.preparing")
 
         let temporary = workspace
         DispatchQueue.global(qos: .utility).async { [weak self] in
@@ -207,7 +204,7 @@ final class Launcher: ObservableObject {
                     let lines = String(decoding: pending[...newline], as: UTF8.self).split(whereSeparator: \.isNewline)
                     pending.removeSubrange(...newline)
                     if !check {
-                        for line in lines where line.hasPrefix("MetalBridge: ") || line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") {
+                        for line in lines where line.hasPrefix("METALBRIDGE_STATUS\t") || line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") {
                             let update = String(line)
                             DispatchQueue.main.async { [weak self] in self?.updateStatus(update) }
                         }
@@ -226,28 +223,30 @@ final class Launcher: ObservableObject {
         if line.contains("translating the shaders before") {
             canSkipShaders = skipURL != nil
             progress = nil
-            status = "Preparazione anticipata degli shader…"
+            status = LocalizedMessage("status.warmingShaders")
         } else if line.hasPrefix("forjavi-play: shaders: ") {
             let detail = line.dropFirst("forjavi-play: shaders: ".count)
             if let range = detail.range(of: #"[0-9]+%"#, options: .regularExpression),
                let percentage = Double(detail[range].dropLast()) {
                 progress = min(1, percentage / 100)
+                status = LocalizedMessage("status.shaderPercent", String(Int(percentage)))
+            } else {
+                status = LocalizedMessage("status.warmingShaders")
             }
-            status = "Preparazione shader · \(detail)"
         } else if line.contains("translate ahead:") {
             progress = nil
             canSkipShaders = false
             if line.contains("FAILED") || line.contains("STOPPED") || line.contains("not begun") {
-                status = "Preparazione incompleta. Il gioco tradurrà gli shader rimanenti."
+                status = LocalizedMessage("status.shadersIncomplete")
             } else if line.contains("skipped") {
-                status = "Preparazione saltata. Avvio del gioco…"
+                status = LocalizedMessage("status.shadersSkipped")
             } else {
-                status = "Preparazione shader terminata. Avvio del gioco…"
+                status = LocalizedMessage("status.shadersDone")
             }
         } else if line.hasPrefix("ForjaVI ") {
-            status = "Sessione avviata. Il primo caricamento può richiedere alcuni minuti."
-        } else if line.hasPrefix("MetalBridge: ") {
-            status = String(line.dropFirst("MetalBridge: ".count))
+            status = LocalizedMessage("status.started")
+        } else if let message = driverMessage(line, type: "STATUS") {
+            status = message
         }
     }
 
@@ -256,8 +255,8 @@ final class Launcher: ObservableObject {
         do {
             try Data().write(to: skipURL, options: .atomic)
             canSkipShaders = false
-            status = "Interruzione della preparazione degli shader…"
-        } catch { showError(error.localizedDescription) }
+            status = LocalizedMessage("status.skippingShaders")
+        } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
     }
 
     private func finish(check: Bool, code: Int32, text: String) {
@@ -267,11 +266,13 @@ final class Launcher: ObservableObject {
         progress = nil
         canSkipShaders = false
         skipURL = nil
-        everyLine = text
+        let lines = text.split(whereSeparator: \.isNewline).map(String.init)
+        everyLine = lines.filter { !$0.hasPrefix("METALBRIDGE_") }.joined(separator: "\n")
         if code == 0 {
-            status = check ? "Configurazione verificata." : "Sessione terminata."
+            status = LocalizedMessage(check ? "status.checked" : "status.finished")
         } else {
-            showError(text.split(whereSeparator: \.isNewline).last.map(String.init) ?? "Operazione interrotta (codice \(code)).")
+            let message = lines.reversed().lazy.compactMap { self.driverMessage($0, type: "ERROR") }.first
+            showError(message ?? LocalizedMessage("error.launchFailed", String(code)))
         }
     }
 
@@ -281,10 +282,17 @@ final class Launcher: ObservableObject {
         do {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             NSWorkspace.shared.open(url)
-        } catch { showError(error.localizedDescription) }
+        } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
     }
 
-    private func showError(_ message: String) {
+    private func driverMessage(_ line: String, type: String) -> LocalizedMessage? {
+        let fields = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
+        guard fields.count >= 2, fields[0] == "METALBRIDGE_\(type)" else { return nil }
+        return fields.count == 3 ? LocalizedMessage(String(fields[1]), String(fields[2])) :
+            LocalizedMessage(String(fields[1]))
+    }
+
+    private func showError(_ message: LocalizedMessage) {
         failure = true
         status = message
     }
@@ -296,8 +304,11 @@ final class LaunchDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard Self.running else { return .terminateNow }
         let alert = NSAlert()
-        alert.messageText = "Sessione in corso"
-        alert.informativeText = "Chiudi il gioco o attendi il controllo prima di uscire."
+        let saved = UserDefaults.standard.string(forKey: LanguageCatalog.preferenceKey) ?? LanguageCatalog.system
+        let language = LanguageCatalog.resolve(saved)
+        alert.messageText = LanguageCatalog.text("quit.title", language: language)
+        alert.informativeText = LanguageCatalog.text("quit.message", language: language)
+        alert.addButton(withTitle: LanguageCatalog.text("button.done", language: language))
         alert.runModal()
         sender.windows.first?.makeKeyAndOrderFront(nil)
         return .terminateCancel

@@ -23,6 +23,7 @@ struct LauncherView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .frame(minWidth: 850, minHeight: 700)
         .onAppear { launcher.refreshProfile() }
+        .environment(\.locale, Locale(identifier: launcher.language))
         .sheet(isPresented: $launcher.showAdvanced) { advancedSheet }
         .sheet(isPresented: $launcher.showDetails) { detailsSheet }
     }
@@ -34,17 +35,17 @@ struct LauncherView: View {
                     .font(.system(size: 36, weight: .semibold)).tracking(-1.6)
                     .foregroundStyle(.white)
                     .accessibilityAddTraits(.isHeader)
-                Label("Metal nativo · Apple Silicon", systemImage: "cpu")
+                Label(t("hero.metal"), systemImage: "cpu")
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(accent)
             }
             Spacer(minLength: 0)
             HStack(spacing: 0) {
-                signal("Rendering", sizeText(launcher.profile?.render))
+                signal(t("hero.render"), sizeText(launcher.profile?.render))
                 Image(systemName: "arrow.right")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(accent.opacity(0.65))
                     .padding(.horizontal, 16)
-                signal("Uscita video", sizeText(launcher.profile?.output))
+                signal(t("video.output"), sizeText(launcher.profile?.output))
             }
             .padding(.vertical, 15).padding(.horizontal, 19)
             .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
@@ -73,7 +74,7 @@ struct LauncherView: View {
 
     private var presets: some View {
         VStack(alignment: .leading, spacing: 8) {
-            heading("Preset grafico")
+            heading(t("preset.heading"))
                 .padding(.bottom, 3)
             ForEach(Preset.allCases) { preset in
                 presetButton(preset)
@@ -95,8 +96,8 @@ struct LauncherView: View {
                     .background(selected ? accent : Color.primary.opacity(0.06),
                                 in: RoundedRectangle(cornerRadius: 9))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(preset.name).font(.system(size: 14, weight: .semibold))
-                    Text(preset.subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(presetName(preset)).font(.system(size: 14, weight: .semibold))
+                    Text(t(preset.subtitleKey)).font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 2)
@@ -112,25 +113,36 @@ struct LauncherView: View {
             .contentShape(RoundedRectangle(cornerRadius: 11))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(preset.name)
-        .accessibilityHint(preset.subtitle)
+        .accessibilityLabel(presetName(preset))
+        .accessibilityHint(t(preset.subtitleKey))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 14) {
-            heading("Avvio")
+            HStack {
+                heading(t("launch.heading"))
+                Spacer(minLength: 10)
+                Picker(t("language.title"), selection: $launcher.preferredLanguage) {
+                    Text(t("language.system")).tag(LanguageCatalog.system)
+                    ForEach(LanguageCatalog.supported, id: \.self) { language in
+                        Text(LanguageCatalog.nativeName(language)).tag(language)
+                    }
+                }
+                .fixedSize()
+                .accessibilityLabel(t("language.title"))
+            }
             panel {
-                pathRow("Motore VIctory", path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
+                pathRow(t("path.engine"), path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
                 Divider()
-                pathRow("Eseguibile del gioco", path: launcher.settings.game, symbol: "gamecontroller", engine: false)
+                pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
                 Divider()
                 HStack(spacing: 14) {
-                    Picker("Comandi", selection: $launcher.settings.input) {
-                        Text("Controller").tag("controller")
-                        Text("Mouse e tastiera").tag("mouse")
+                    Picker(t("input.heading"), selection: $launcher.settings.input) {
+                        Text(t("input.controller")).tag("controller")
+                        Text(t("input.mouse")).tag("mouse")
                     }
-                    Picker("Console", selection: $launcher.settings.console) {
+                    Picker(t("console.heading"), selection: $launcher.settings.console) {
                         Text("Series S").tag("series-s")
                         Text("Series X").tag("series-x")
                     }
@@ -144,18 +156,18 @@ struct LauncherView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "sparkle").font(.system(size: 18)).frame(width: 24)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Prepara gli shader prima di giocare").font(.subheadline.weight(.semibold))
-                        Text("Traduci gli shader in anticipo e riusa la cache agli avvii successivi.")
+                        Text(t("shaders.prepare")).font(.subheadline.weight(.semibold))
+                        Text(t("shaders.description"))
                             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
-                    Toggle("Prepara gli shader prima di giocare", isOn: $launcher.settings.prewarm)
+                    Toggle(t("shaders.prepare"), isOn: $launcher.settings.prewarm)
                         .labelsHidden().toggleStyle(.switch)
-                        .accessibilityLabel("Prepara gli shader prima di giocare")
+                        .accessibilityLabel(t("shaders.prepare"))
                 }
             }
             Button { launcher.showAdvanced = true } label: {
-                Label("Impostazioni avanzate", systemImage: "slider.horizontal.3")
+                Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
             }
             .buttonStyle(.link)
         }
@@ -167,26 +179,26 @@ struct LauncherView: View {
             Image(systemName: symbol).frame(width: 24).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.subheadline.weight(.semibold))
-                Text(path.isEmpty ? "Da selezionare" : path)
+                Text(path.isEmpty ? t("path.empty") : path)
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).help(path)
             }
             Spacer(minLength: 6)
-            Button("Scegli…") { launcher.choosePath(engine: engine) }
-                .accessibilityLabel(engine ? "Scegli motore VIctory" : "Scegli eseguibile del gioco")
+            Button(t("button.choose")) { launcher.choosePath(engine: engine) }
+                .accessibilityLabel(engine ? t("path.chooseEngine") : t("path.chooseGame"))
         }
     }
 
     private var customOptions: some View {
         HStack(spacing: 14) {
-            Picker("Uscita video", selection: $launcher.settings.output) {
+            Picker(t("video.output"), selection: $launcher.settings.output) {
                 Text("720p").tag("1280x720")
                 Text("936p").tag("1664x936")
                 Text("1080p").tag("1920x1080")
                 Text("1440p").tag("2560x1440")
                 Text("2160p").tag("3840x2160")
             }
-            Picker("Scala interna", selection: $launcher.settings.render) {
+            Picker(t("video.scale"), selection: $launcher.settings.render) {
                 Text("50%").tag("0.5")
                 Text("58%").tag("0.58")
                 Text("67%").tag("0.666667")
@@ -206,22 +218,22 @@ struct LauncherView: View {
                 } else if launcher.failure {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
-                Text(launcher.status)
+                Text(launcher.status.text(launcher.language))
                     .font(.callout)
                     .foregroundStyle(launcher.failure ? Color.primary : Color.secondary)
                     .lineLimit(2)
                 Spacer(minLength: 8)
                 if launcher.canSkipShaders {
-                    Button("Salta shader") { launcher.skipShaders() }
+                    Button(t("shaders.skip")) { launcher.skipShaders() }
                 }
-                Button("Apri log") { launcher.openFolder(logs: true) }
+                Button(t("button.logs")) { launcher.openFolder(logs: true) }
                 if !launcher.everyLine.isEmpty {
-                    Button("Dettagli") { launcher.showDetails = true }
+                    Button(t("button.details")) { launcher.showDetails = true }
                 }
-                Button("Verifica") { launcher.run(check: true) }
+                Button(t("button.check")) { launcher.run(check: true) }
                     .disabled(launcher.busy || !launcher.settings.hasPaths)
                 Button { launcher.run(check: false) } label: {
-                    Label("Gioca", systemImage: "play.fill").padding(.horizontal, 6)
+                    Label(t("button.play"), systemImage: "play.fill").padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent).tint(deep)
                 .disabled(launcher.busy || !launcher.settings.hasPaths)
@@ -233,35 +245,35 @@ struct LauncherView: View {
 
     private var advancedSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
-            heading("Impostazioni avanzate")
+            heading(t("advanced.heading"))
             Form {
-                Picker("Profilo avanzato", selection: $launcher.settings.variant) {
-                    Text("Standard").tag("standard")
-                    Text("Stable").tag("stable")
-                    Text("Diagnostics").tag("diagnostics")
+                Picker(t("advanced.profile"), selection: $launcher.settings.variant) {
+                    Text(t("advanced.standard")).tag("standard")
+                    Text(t("advanced.stable")).tag("stable")
+                    Text(t("advanced.diagnostics")).tag("diagnostics")
                 }
                 if launcher.settings.variant == "stable" {
-                    Text("Stable usa lo stesso insieme di opzioni del profilo standard di ZverDVD.")
+                    Text(t("advanced.stableDescription"))
                         .font(.caption).foregroundStyle(.secondary)
                 } else if launcher.settings.variant == "diagnostics" {
-                    Text("Registra nei log i tempi CPU, GPU e delle code di rendering.")
+                    Text(t("advanced.diagnosticsDescription"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                triState("Generazione fotogrammi", selection: $launcher.settings.framegen)
-                triState("HDR", selection: $launcher.settings.hdr)
-                triState("Funzioni DualSense", selection: $launcher.settings.dualsense)
+                triState(t("advanced.framegen"), selection: $launcher.settings.framegen)
+                triState(t("advanced.hdr"), selection: $launcher.settings.hdr)
+                triState(t("advanced.dualsense"), selection: $launcher.settings.dualsense)
                     .disabled(launcher.settings.input == "mouse")
-                Picker("Thread per gli shader", selection: $launcher.settings.jobs) {
-                    Text("Automatico").tag("")
+                Picker(t("advanced.shaderThreads"), selection: $launcher.settings.jobs) {
+                    Text(t("advanced.automatic")).tag("")
                     ForEach(1...8, id: \.self) { Text(String($0)).tag(String($0)) }
                 }
             }
-            Text("HDR richiede uno schermo e un motore compatibili.")
+            Text(t("advanced.hdrDescription"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button("Dati e salvataggi") { launcher.openFolder(logs: false) }
+                Button(t("button.saves")) { launcher.openFolder(logs: false) }
                 Spacer()
-                Button("Fine") { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
+                Button(t("button.done")) { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
@@ -270,7 +282,7 @@ struct LauncherView: View {
 
     private var detailsSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
-            heading("Dettagli della sessione")
+            heading(t("session.details"))
             ScrollView {
                 Text(launcher.everyLine)
                     .font(.system(.caption, design: .monospaced))
@@ -278,9 +290,9 @@ struct LauncherView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                Button("Apri log") { launcher.openFolder(logs: true) }
+                Button(t("button.logs")) { launcher.openFolder(logs: true) }
                 Spacer()
-                Button("Fine") { launcher.showDetails = false }.keyboardShortcut(.defaultAction)
+                Button(t("button.done")) { launcher.showDetails = false }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
@@ -289,11 +301,17 @@ struct LauncherView: View {
 
     private func triState(_ label: String, selection: Binding<String>) -> some View {
         Picker(label, selection: selection) {
-            Text("Auto").tag("auto")
-            Text("Attivo").tag("on")
-            Text("Disattivo").tag("off")
+            Text(t("option.auto")).tag("auto")
+            Text(t("option.on")).tag("on")
+            Text(t("option.off")).tag("off")
         }
     }
+
+    private func presetName(_ preset: Preset) -> String {
+        preset == .speed ? preset.name : t("preset.\(preset.rawValue).name")
+    }
+
+    private func t(_ key: String) -> String { LanguageCatalog.text(key, language: launcher.language) }
 
     private func heading(_ title: String) -> some View {
         Text(title).font(.system(size: 18, weight: .semibold))

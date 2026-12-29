@@ -1,17 +1,28 @@
 #!/bin/bash
 set -euo pipefail
 
-fail() { printf '%s\n' "$*" >&2; exit 1; }
+# Keep readable English on the CLI and send message IDs to the app.
+message() {
+    local type=$1 key=$2 text=$3 detail=${4:-}
+    printf '%s\n' "$text"
+    if [[ ${METALBRIDGE_UI:-0} == 1 ]]; then
+        printf 'METALBRIDGE_%s\t%s' "$type" "$key"
+        [[ -z "$detail" ]] || printf '\t%s' "$detail"
+        printf '\n'
+    fi
+}
+fail() { message ERROR "$@" >&2; exit 1; }
+announce() { message STATUS "$@"; }
 
-[[ $# -ge 4 ]] || fail 'Uso: metalbridge.sh check|play|describe MOTORE ESEGUIBILE.exe controller|mouse [opzioni]'
+[[ $# -ge 4 ]] || fail error.usage 'Usage: metalbridge.sh check|play|describe ENGINE GAME.exe controller|mouse [options]'
 action=$1
-case "$action" in check|play|describe) ;; *) fail 'Seleziona check, play o describe.' ;; esac
+case "$action" in check|play|describe) ;; *) fail error.action 'Choose check, play, or describe.' ;; esac
 engine_argument=$2
 game_argument=$3
 case "$4" in
     controller) mouse=0; architecture=native ;;
     mouse) mouse=direct; architecture=x86_64 ;;
-    *) fail 'Seleziona controller o mouse.' ;;
+    *) fail error.input 'Choose controller or mouse.' ;;
 esac
 shift 4
 
@@ -27,7 +38,7 @@ prewarm=0
 jobs=''
 skip_file=''
 while [[ $# -gt 0 ]]; do
-    [[ $# -ge 2 ]] || fail "Manca il valore per $1."
+    [[ $# -ge 2 ]] || fail error.optionValue "Missing value for $1." "$1"
     case "$1" in
         --preset) preset=$2 ;;
         --console) console=$2 ;;
@@ -40,39 +51,39 @@ while [[ $# -gt 0 ]]; do
         --prewarm) prewarm=$2 ;;
         --jobs) jobs=$2 ;;
         --skip-file) skip_file=$2 ;;
-        *) fail "Opzione sconosciuta: $1" ;;
+        *) fail error.unknownOption "Unknown option: $1" "$1" ;;
     esac
     shift 2
 done
-case "$preset" in speed|balanced|quality|recommended|custom) ;; *) fail 'Preset sconosciuto.' ;; esac
-case "$console" in series-s|series-x) ;; *) fail 'Seleziona Series S oppure Series X.' ;; esac
-case "$variant" in standard|stable|diagnostics) ;; *) fail 'Profilo avanzato sconosciuto.' ;; esac
+case "$preset" in speed|balanced|quality|recommended|custom) ;; *) fail error.preset 'Unknown preset.' ;; esac
+case "$console" in series-s|series-x) ;; *) fail error.console 'Choose Series S or Series X.' ;; esac
+case "$variant" in standard|stable|diagnostics) ;; *) fail error.variant 'Unknown advanced profile.' ;; esac
 for option in "$hdr" "$framegen" "$dualsense"; do
-    case "$option" in on|off|auto) ;; *) fail 'Opzione grafica non valida.' ;; esac
+    case "$option" in on|off|auto) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
 done
-case "$prewarm" in 0|1) ;; *) fail 'Il valore di prewarm deve essere 0 o 1.' ;; esac
-case "$jobs" in ""|1|2|3|4|5|6|7|8) ;; *) fail 'La preparazione shader supporta da uno a otto thread.' ;; esac
-case "$custom_output" in 1280x720|1664x936|1920x1080|2560x1440|3840x2160) ;; *) fail 'Risoluzione non supportata.' ;; esac
-case "$custom_render" in 0.5|0.58|0.666667|0.75|1) ;; *) fail 'Scala interna non supportata.' ;; esac
+case "$prewarm" in 0|1) ;; *) fail error.prewarm 'Shader preparation must be 0 or 1.' ;; esac
+case "$jobs" in ""|1|2|3|4|5|6|7|8) ;; *) fail error.threads 'Shader preparation supports one to eight threads.' ;; esac
+case "$custom_output" in 1280x720|1664x936|1920x1080|2560x1440|3840x2160) ;; *) fail error.resolution 'Unsupported output resolution.' ;; esac
+case "$custom_render" in 0.5|0.58|0.666667|0.75|1) ;; *) fail error.scale 'Unsupported internal resolution scale.' ;; esac
 
 source "$(cd -- "$(dirname -- "$0")" && pwd -P)/profiles.sh"
 
-[[ $(uname -m) == arm64 ]] || fail 'Avvia MetalBridge su un Mac Apple Silicon, in modalità nativa.'
+[[ $(uname -m) == arm64 ]] || fail error.appleSilicon 'Run MetalBridge natively on an Apple Silicon Mac.'
 version=$(sw_vers -productVersion)
-[[ ${version%%.*} -ge 27 ]] || fail 'Questo motore Wine ARM64 richiede macOS 27 o successivo.'
-[[ -n "$engine_argument" ]] || fail 'Seleziona la cartella del motore.'
-engine=$(cd -- "$engine_argument" && pwd -P) || fail 'La cartella del motore non è disponibile.'
+[[ ${version%%.*} -ge 27 ]] || fail error.macos 'This ARM64 Wine engine requires macOS 27 or later.'
+[[ -n "$engine_argument" ]] || fail error.chooseEngine 'Choose the engine folder.'
+engine=$(cd -- "$engine_argument" && pwd -P) || fail error.engineFolder 'The engine folder is unavailable.'
 memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
 resolve_profile "$engine" "$memory"
 if [[ "$action" == describe ]]; then
     show_profile
     exit 0
 fi
-game_dir=$(cd -- "$(dirname -- "$game_argument")" && pwd -P) || fail 'Il volume del gioco non è disponibile.'
+game_dir=$(cd -- "$(dirname -- "$game_argument")" && pwd -P) || fail error.gameVolume 'The game volume is unavailable.'
 game="$game_dir/$(basename -- "$game_argument")"
-[[ -f "$game" && -r "$game" && "$game" == *.exe ]] || fail 'Seleziona un eseguibile .exe leggibile.'
-[[ ${game##*/} != victory.exe ]] || fail 'Seleziona l’eseguibile del gioco. victory.exe è il motore.'
-[[ "$game" != *\\* ]] || fail 'Il percorso contiene una barra inversa.'
+[[ -f "$game" && -r "$game" && "$game" == *.exe ]] || fail error.gameFile 'Choose a readable .exe file.'
+[[ ${game##*/} != victory.exe ]] || fail error.gameNotEngine 'Choose the game executable. victory.exe is the engine.'
+[[ "$game" != *\\* ]] || fail error.pathBackslash 'The path contains a backslash.'
 # Some installations expose the executable under exe/ and the assets in its parent.
 # Use the existing root entry when available. Leave both directories untouched.
 if [[ ${game_dir##*/} == exe && -f "${game_dir%/*}/${game##*/}" &&
@@ -83,15 +94,15 @@ windows_game="Z:${game//\//\\}"
 
 manifest="$engine/target/engine/engine.json"
 [[ -r "$manifest" && -x "$engine/tools/macos/forjavi-play.sh" ]] ||
-    fail 'Seleziona la cartella di un motore VIctory già preparato per ARM64.'
+    fail error.preparedEngine 'Choose a prepared ARM64 VIctory engine folder.'
 wine_path=target/wine-arm64/bin/wine
 [[ -x "$engine/$wine_path" && -x "$engine/target/wine-arm64/bin/wineserver" ]] ||
-    fail 'Nel motore manca Wine ARM64.'
+    fail error.wineMissing 'The engine is missing ARM64 Wine.'
 case "$architecture" in
     native) runtime=target/arm64ec-pc-windows-msvc/release/victory.exe ;;
     x86_64) runtime=target/x86_64-pc-windows-gnullvm/release/victory.exe ;;
 esac
-[[ -r "$engine/$runtime" ]] || fail "Il motore non include il runtime $architecture."
+[[ -r "$engine/$runtime" ]] || fail error.runtimeMissing "The engine is missing the $architecture runtime." "$architecture"
 
 state="$HOME/Library/Application Support/3r1 MetalBridge"
 engine_key=$( { printf '%s\n' "$engine"; cat "$manifest"; } | shasum -a 256 | cut -d ' ' -f 1)
@@ -124,16 +135,16 @@ run_backend() {
 
 if [[ "$prewarm" == 1 ]]; then
     grep -q 'ZV_TRANSLATE_AHEAD' "$engine/tools/macos/forjavi-play.sh" ||
-        fail 'Questo motore non supporta la preparazione anticipata degli shader.'
+        fail error.prewarmUnsupported 'This engine does not support shader preparation before launch.'
 fi
 if [[ -n "$skip_file" ]]; then
     # The upstream engine removes this file before and after preparation.
     # Limit it to a private per-launch temporary directory.
-    skip_parent=$(cd -- "$(dirname -- "$skip_file")" && pwd -P) || fail 'Cartella shader non disponibile.'
+    skip_parent=$(cd -- "$(dirname -- "$skip_file")" && pwd -P) || fail error.shaderFolder 'The shader preparation folder is unavailable.'
     temporary_root=$(cd -- "${TMPDIR:-/tmp}" && pwd -P)
     [[ "$skip_parent" == "$temporary_root"/metalbridge-launch.* &&
        "${skip_file##*/}" == skip-shaders && -O "$skip_parent" && ! -L "$skip_file" ]] ||
-        fail 'Percorso del segnale shader non valido.'
+        fail error.shaderSignal 'Invalid shader skip signal path.'
     skip_file="$skip_parent/skip-shaders"
 fi
 if [[ "$action" == check ]]; then
@@ -141,31 +152,31 @@ if [[ "$action" == check ]]; then
     probe=$(mktemp -d "${TMPDIR:-/tmp}/metalbridge-check.XXXXXXXX")
     printf '%s\n' 'libcrossarchitecture.dll' > "$probe/system.reg"
     run_backend "$engine" "$probe" 1
-    printf '\n%s\n' 'Configurazione verificata. La prova non avvia il gioco.'
+    printf '\n%s\n' 'Configuration verified. The check did not start the game.'
     exit 0
 fi
 
 mkdir -p "$session" "$logs"
 if ! /usr/bin/shlock -f "$session/launch.lock" -p "$$"; then
-    fail 'Esiste già una sessione per questo motore. Chiudila prima di riprovare.'
+    fail error.sessionExists 'A session is already running for this engine. Close it before trying again.'
 fi
 lock="$session/launch.lock"
 # Verify the selected installation before copying it or starting Wine.
 probe=$(mktemp -d "${TMPDIR:-/tmp}/metalbridge-check.XXXXXXXX")
 printf '%s\n' 'libcrossarchitecture.dll' > "$probe/system.reg"
 run_backend "$engine" "$probe" 1 > "$logs/ultimo-controllo.log" 2>&1 ||
-    fail "Controllo del motore non riuscito. Consulta $logs/ultimo-controllo.log"
+    fail error.preflight "Engine check failed. See $logs/ultimo-controllo.log." "$logs/ultimo-controllo.log"
 if [[ ! -d "$session/engine" ]]; then
-    printf '%s\n' 'MetalBridge: Preparazione della copia locale del motore…'
+    announce status.copyingEngine 'Preparing the local engine copy…'
     # Stage beside the final path so a failed copy never becomes a usable installation.
     engine_stage=$(mktemp -d "$session/engine-copy.XXXXXXXX")
-    /usr/bin/ditto "$engine" "$engine_stage" || fail 'Copia del motore non riuscita.'
+    /usr/bin/ditto "$engine" "$engine_stage" || fail error.engineCopy 'Could not copy the engine.'
     mv -- "$engine_stage" "$session/engine"
     engine_stage=''
 fi
 backend="$session/engine"
 if [[ ! -d "$prefix" ]]; then
-    printf '%s\n' 'MetalBridge: Inizializzazione di Wine…'
+    announce status.initializingWine 'Initializing Wine…'
     mkdir "$prefix"
     wine="$backend/$wine_path"
     if ! (
@@ -175,8 +186,8 @@ if [[ ! -d "$prefix" ]]; then
         "$(dirname "$wine")/wineserver" -w
     ) >> "$logs/inizializzazione-wine.log" 2>&1; then
         mv -- "$prefix" "$(mktemp -d "$session/prefix-failed.XXXXXXXX")/prefix"
-        fail "Inizializzazione Wine non riuscita. Consulta $logs/inizializzazione-wine.log."
+        fail error.wineInit "Wine initialization failed. See $logs/inizializzazione-wine.log." "$logs/inizializzazione-wine.log"
     fi
 fi
-printf 'MetalBridge: Avvio di %s con Metal nativo…\n' "$preset"
+announce status.launching 'Launching with native Metal…'
 run_backend "$backend" "$prefix" 0

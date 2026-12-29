@@ -31,14 +31,14 @@ resolve_profile() {
         speed|balanced) profile=zverdvd_eco ;;
         recommended) if [[ $memory -gt 0 && $memory -le 25769803776 ]]; then profile=zverdvd_eco; fi ;;
     esac
-    [[ -r "$main" ]] || fail 'Nel motore manca il profilo grafico principale.'
+    [[ -r "$main" ]] || fail error.mainProfile 'The engine is missing its main graphics profile.'
     layers=("$main")
     if [[ $profile == zverdvd_eco ]]; then
-        [[ -r "$eco" ]] || fail 'Nel motore manca il profilo Balanced.'
+        [[ -r "$eco" ]] || fail error.balancedProfile 'The engine is missing the Balanced profile.'
         layers=("$eco" "$main")
     fi
     if [[ $preset == recommended ]]; then
-        [[ -r "$recommended" ]] || fail 'Nel motore manca la configurazione Recommended.'
+        [[ -r "$recommended" ]] || fail error.recommendedProfile 'The engine is missing the Recommended configuration.'
         if [[ $profile == zverdvd ]]; then
             layers=("$recommended" "${layers[@]}")
             for key in VICTORY_LOD_SCALE VICTORY_TRAFFIC_DENSITY VICTORY_CROWD_DENSITY VICTORY_METAL_ALIAS_MOST; do
@@ -64,7 +64,7 @@ resolve_profile() {
     [[ -z "$render" ]] || graphics+=("VICTORY_FFX_SCALE=$render")
     if [[ $framegen == on || ( $framegen == auto && $preset == recommended ) ]]; then
         [[ -r "$recommended" ]] && profile_value VICTORY_FRAMEGEN "$recommended" >/dev/null ||
-            fail 'Il motore selezionato non offre la generazione dei fotogrammi.'
+            fail error.framegenUnsupported 'The selected engine does not support frame generation.'
         for key in VICTORY_FRAMEGEN VICTORY_FRAMEGEN_PACE VICTORY_FRAMEGEN_READY VICTORY_FRAMEGEN_EDGE VICTORY_FRAMEGEN_RIM; do
             append_profile_value "$key" "$recommended"
         done
