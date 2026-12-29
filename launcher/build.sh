@@ -15,6 +15,7 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 module_cache=${CLANG_MODULE_CACHE_PATH:-"$stage/module-cache"}
 CLANG_MODULE_CACHE_PATH="$module_cache" swiftc -target arm64-apple-macos27.0 -parse-as-library -O -framework AppKit -framework SwiftUI \
     "$src/MetalBridge.swift" "$src/LauncherView.swift" "$src/Localization.swift" "$src/BundledEngine.swift" \
+    "$src/ShaderPreparation.swift" \
     -o "$bundle/Contents/MacOS/MetalBridge"
 cp "$src/metalbridge.sh" "$src/profiles.sh" "$src/driver-messages.sh" "$bundle/Contents/Resources/"
 if [[ -n "$engine_archive" ]]; then

@@ -223,17 +223,21 @@ struct LauncherView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let progress = launcher.progress { ProgressView(value: progress) }
+            if let preparation = launcher.shaderPreparation {
+                shaderStatus(preparation)
+            }
             HStack(spacing: 10) {
-                if launcher.busy && launcher.progress == nil {
+                if launcher.busy && launcher.shaderPreparation == nil {
                     ProgressView().controlSize(.small)
                 } else if launcher.failure {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
-                Text(launcher.status.text(launcher.language))
-                    .font(.callout)
-                    .foregroundStyle(launcher.failure ? Color.primary : Color.secondary)
-                    .lineLimit(2)
+                if launcher.shaderPreparation == nil || launcher.failure {
+                    Text(launcher.status.text(launcher.language))
+                        .font(.callout)
+                        .foregroundStyle(launcher.failure ? Color.primary : Color.secondary)
+                        .lineLimit(2)
+                }
                 Spacer(minLength: 8)
                 if launcher.canSkipShaders {
                     Button(t("shaders.skip")) { launcher.skipShaders() }
@@ -253,6 +257,77 @@ struct LauncherView: View {
             }
             .controlSize(.large)
         }
+    }
+
+    private func shaderStatus(_ preparation: ShaderPreparation) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                ProgressView()
+                    .progressViewStyle(.circular)
+                    .controlSize(.mini)
+                    .accessibilityHidden(true)
+                Text(launcher.status.text(launcher.language))
+                    .font(.callout.weight(.medium))
+            }
+            Group {
+                if let report = preparation.lastReport {
+                    let format = IntegerFormatStyle<Int>(locale: Locale(identifier: launcher.language))
+                    let message = LocalizedMessage("shaders.fileCount", report.completed.formatted(format),
+                                                   report.total.formatted(format))
+                    ProgressView(value: report.fractionCompleted) {
+                        Text(message.text(launcher.language))
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    ProgressView()
+                        .accessibilityLabel(t("status.warmingShaders"))
+                }
+            }
+            .progressViewStyle(.linear)
+            .tint(accent)
+            TimelineView(.periodic(from: preparation.startedAt, by: 1)) { context in
+                let updatedAt = preparation.lastLogUpdate
+                let quietFor = max(0, context.date.timeIntervalSince(updatedAt ?? preparation.startedAt))
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        shaderElapsed(preparation, at: context.date)
+                        Spacer(minLength: 12)
+                        shaderLogStatus(updatedAt: updatedAt, quietFor: quietFor)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        shaderElapsed(preparation, at: context.date)
+                        shaderLogStatus(updatedAt: updatedAt, quietFor: quietFor)
+                    }
+                }
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func shaderElapsed(_ preparation: ShaderPreparation, at date: Date) -> some View {
+        Text(LocalizedMessage("shaders.elapsed", shaderDuration(date.timeIntervalSince(preparation.startedAt)))
+            .text(launcher.language))
+    }
+
+    private func shaderLogStatus(updatedAt: Date?, quietFor: TimeInterval) -> some View {
+        let waiting = quietFor >= 60
+        let message = switch (waiting, updatedAt) {
+        case (true, _): LocalizedMessage("shaders.quiet", shaderDuration(quietFor))
+        case (false, nil): LocalizedMessage("shaders.waiting")
+        case (false, _): LocalizedMessage("shaders.updated", shaderDuration(quietFor))
+        }
+        return Text(message.text(launcher.language))
+            .foregroundStyle(waiting ? Color.orange : Color.secondary)
+    }
+
+    private func shaderDuration(_ interval: TimeInterval) -> String {
+        Duration.seconds(Int(max(0, interval))).formatted(
+            .time(pattern: .hourMinuteSecond).locale(Locale(identifier: launcher.language))
+        )
     }
 
     private var advancedSheet: some View {

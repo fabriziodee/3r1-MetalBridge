@@ -88,11 +88,12 @@ final class Launcher: ObservableObject {
     @Published private(set) var profile: ProfilePreview?
     @Published private(set) var everyLine = ""
     @Published private(set) var status = LocalizedMessage("status.selectPaths")
-    @Published private(set) var progress: Double?
+    @Published private(set) var shaderPreparation: ShaderPreparation?
     @Published private(set) var failure = false
     @Published private(set) var busy = false
     @Published private(set) var canSkipShaders = false
     private var skipURL: URL?
+    private var shaderLogURL: URL?
     private var job: Process?
     private var previewRevision = 0
 
@@ -232,7 +233,8 @@ final class Launcher: ObservableObject {
         busy = true
         LaunchDelegate.running = true
         failure = false
-        progress = nil
+        shaderPreparation = nil
+        shaderLogURL = nil
         canSkipShaders = false
         everyLine = ""
         status = LocalizedMessage(operation.initialStatus)
@@ -272,21 +274,15 @@ final class Launcher: ObservableObject {
             case "5": status = LocalizedMessage("engine.testing")
             default: break
             }
-        } else if line.contains("translating the shaders before") {
+        } else if line.hasPrefix("forjavi-play: translating the shaders before") {
             canSkipShaders = skipURL != nil
-            progress = nil
+            shaderPreparation = ShaderPreparation(startedAt: .now, logURL: shaderLogURL)
             status = LocalizedMessage("status.warmingShaders")
-        } else if line.hasPrefix("forjavi-play: shaders: ") {
-            let detail = line.dropFirst("forjavi-play: shaders: ".count)
-            if let range = detail.range(of: #"[0-9]+%"#, options: .regularExpression),
-               let percentage = Double(detail[range].dropLast()) {
-                progress = min(1, percentage / 100)
-                status = LocalizedMessage("status.shaderPercent", String(Int(percentage)))
-            } else {
-                status = LocalizedMessage("status.warmingShaders")
-            }
+        } else if line.hasPrefix("forjavi-play: shaders: "),
+                  let report = ShaderPreparation.ContainerReport(line) {
+            shaderPreparation?.lastReport = report
         } else if line.contains("translate ahead:") {
-            progress = nil
+            shaderPreparation = nil
             canSkipShaders = false
             if line.contains("FAILED") || line.contains("STOPPED") || line.contains("not begun") {
                 status = LocalizedMessage("status.shadersIncomplete")
@@ -296,6 +292,7 @@ final class Launcher: ObservableObject {
                 status = LocalizedMessage("status.shadersDone")
             }
         } else if line.hasPrefix("ForjaVI ") {
+            shaderLogURL = ShaderPreparation.progressLog(from: line)
             status = LocalizedMessage("status.started")
         } else if let message = driverMessage(line, type: "STATUS") {
             status = message
@@ -315,7 +312,8 @@ final class Launcher: ObservableObject {
         job = nil
         busy = false
         LaunchDelegate.running = false
-        progress = nil
+        shaderPreparation = nil
+        shaderLogURL = nil
         canSkipShaders = false
         skipURL = nil
         let lines = text.split(whereSeparator: \.isNewline).map(String.init)

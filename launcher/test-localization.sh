@@ -33,7 +33,7 @@ struct CatalogTests {
         precondition(LanguageCatalog.text("button.play", language: "it") == "Gioca")
         precondition(LanguageCatalog.text("button.play", language: "en") == "Play")
         precondition(LanguageCatalog.text("button.play", language: "ja") == "Play")
-        precondition(LocalizedMessage("status.shaderPercent", "25").text("de").contains("25 %"))
+        precondition(LocalizedMessage("shaders.quiet", "0:01:30").text("de").contains("0:01:30"))
         precondition(LocalizedMessage("error.runtimeMissing", "x86_64").text("fr").contains("x86_64"))
 
         func catalog(_ language: String) throws -> [String: String] {

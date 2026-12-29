@@ -60,7 +60,11 @@
 "status.initializingWine" = "Wine wird initialisiert…";
 "status.launching" = "Start mit nativem Metal…";
 "status.warmingShaders" = "Shader werden vorbereitet…";
-"status.shaderPercent" = "Shader werden vorbereitet · %@ %%";
+"shaders.fileCount" = "Zuletzt gemeldete Datei · %@ von %@ Containern";
+"shaders.elapsed" = "Verstrichene Zeit %@";
+"shaders.waiting" = "Warte auf den ersten Protokolleintrag";
+"shaders.updated" = "Letzte Protokollaktualisierung vor %@";
+"shaders.quiet" = "Seit %@ keine Protokollaktualisierung";
 "status.shadersIncomplete" = "Die Vorbereitung wurde nicht abgeschlossen. Das Spiel übersetzt die übrigen Shader.";
 "status.shadersSkipped" = "Shader-Vorbereitung übersprungen. Das Spiel startet…";
 "status.shadersDone" = "Shader-Vorbereitung abgeschlossen. Das Spiel startet…";

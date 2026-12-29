@@ -60,7 +60,11 @@
 "status.initializingWine" = "Inicializando Wine…";
 "status.launching" = "Iniciando con Metal nativo…";
 "status.warmingShaders" = "Preparando sombreadores…";
-"status.shaderPercent" = "Preparando sombreadores · %@%%";
+"shaders.fileCount" = "Último archivo registrado · %@ de %@ contenedores";
+"shaders.elapsed" = "Tiempo transcurrido %@";
+"shaders.waiting" = "Esperando la primera actualización del registro";
+"shaders.updated" = "Registro actualizado hace %@";
+"shaders.quiet" = "Sin actualizaciones del registro desde hace %@";
 "status.shadersIncomplete" = "Preparación incompleta. El juego traducirá los sombreadores restantes.";
 "status.shadersSkipped" = "Preparación omitida. Iniciando el juego…";
 "status.shadersDone" = "Preparación completada. Iniciando el juego…";

@@ -37,7 +37,7 @@ The launcher reads the local engine's profile lists. These are the reference siz
 
 ## Shader preparation
 
-Enable **Prepare shaders before playing** to have the local engine translate shaders into its cache before starting. The launcher shows progress as the engine reports it. **Skip shaders** asks the engine to finish the current preparation phase and start using the cache it has built so far. The game translates remaining shaders during play. Metal pipeline compilation can still happen on first use. Automatic thread selection follows the engine's settings. Set a limit from one to eight threads in **Advanced settings**.
+Enable **Prepare shaders before playing** to have the local engine translate shaders into its cache before starting. The progress bar fills as VIctory reports how many containers it has processed in the latest file. While waiting for the first count, the bar animates. The footer shows elapsed time and how recently the shader log changed. It highlights the wait after one minute without an update. **Skip shaders** asks the engine to finish the current preparation phase and start using the cache it has built so far. The game translates remaining shaders during play. Metal pipeline compilation can still happen on first use. Automatic thread selection follows the engine's settings. Set a limit from one to eight threads in **Advanced settings**.
 
 Use **Open logs** for engine logs and the shader preparation report. **Check** previews the selected launch configuration without starting the title or preparing shaders.
 
