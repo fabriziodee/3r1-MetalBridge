@@ -1,0 +1,918 @@
+diff --git a/NOTICE b/NOTICE
+index d2ce56f..185ac1f 100644
+--- a/NOTICE
++++ b/NOTICE
+@@ -61,6 +61,19 @@ is adapted from skuzadev's.
+   depth guard for MetalFX temporal) is ported from TheHandsomeShr3k/HybridMac
+   (bobaknabe, https://github.com/TheHandsomeShr3k/HybridMac, GPL-3.0-or-later).
+ 
++Bridge changes adapted in December 2026
++--------------------------------------
++- Dhwaj1108/ViceMac, https://github.com/Dhwaj1108/ViceMac, GPL-3.0-or-later,
++  commit 90a621e8b648e077b739b1f9f43e72b505fa2a87: restore clamped indirect
++  dispatches and the normal alias visibility defaults.
++- Silica01/Silica, https://github.com/Silica01/Silica, GPL-3.0,
++  commit 51d33202e850ec0da2856b9562b6a4a5ed4bedcc: omit six cross-half
++  reductions from the optional wave64 split list.
++- TheHandsomeShr3k/HybridMac (bobaknabe), https://github.com/TheHandsomeShr3k/HybridMac,
++  GPL-3.0-or-later, tools/metal/bridge/mfx-direct.h at
++  8c968f17b7222d54bd0366a3452b9cb2f0810c36: fall back after a failed or
++  stalled inline MetalFX command buffer.
++
+ Included third-party material
+ -----------------------------
+ - crates/winmac-shader/src/gfx10/opcodes.rs: opcode table derived from Mesa
+diff --git a/crates/winmac-gpu/src/mac_switches.rs b/crates/winmac-gpu/src/mac_switches.rs
+index f22f98f..7431133 100644
+--- a/crates/winmac-gpu/src/mac_switches.rs
++++ b/crates/winmac-gpu/src/mac_switches.rs
+@@ -681,15 +681,14 @@ pub(crate) fn halves_order_for(container: &[u8]) -> bool {
+     all || (!only.is_empty() && only.contains(&blake3::hash(container).to_hex()[..16].to_owned()))
+ }
+ 
+-/// The 27 programs `WINMAC_HALVES_LOCAL_FOR=known` names: 3.4 to 2.0 ms of GPU time a frame on an M5 (Apple family 10),
+-/// standing. Two that made shadows of trees flicker in sunlight are not among them.
+-const HALVES_APART: [&str; 27] = [
+-    "0a5d4f9047b3dce4", "0c028454b58543f0", "11eeb27c2d15980d", "136986812880cead", "17af15c4015cb4b6",
+-    "191ecaed66eea3b1", "2809db6c31de483d", "2cc4c197ee29e291", "2cfa4a6ad9ef005a", "2da4beb386509b77",
+-    "2f03a2df10503cef", "31d703207b51549a", "51e19585b4753814", "55679a0547649d0b", "5c6224a6bc3a4066",
++/// Programs named by `WINMAC_HALVES_LOCAL_FOR=known`. Depth, shadow, clustered light, motion blur
++/// and transparency reductions that read across the two halves must keep the original wave.
++const HALVES_APART: [&str; 21] = [
++    "0a5d4f9047b3dce4", "11eeb27c2d15980d", "136986812880cead", "17af15c4015cb4b6", "191ecaed66eea3b1",
++    "2809db6c31de483d", "2cc4c197ee29e291", "2cfa4a6ad9ef005a", "31d703207b51549a", "55679a0547649d0b",
+     "65de113e23fa4fdd", "7168dd781ca7efb9", "71883e40620a567a", "7b2c3c1db2298f44", "804b342cb4b9d1e9",
+     "a53a7977fe762268", "ab5455fc6abb804f", "b7953a05b189dfc1", "bad01f53f53248e5", "c4183d3cbee28e8e",
+-    "d3e5b737ea7cc150", "fdd56d97a806bcca",
++    "fdd56d97a806bcca",
+ ];
+ 
+ /// Whether the wave64 program in `container` runs with each 32-lane half as a wave of its own
+@@ -2612,7 +2611,14 @@ pub(crate) mod tests {
+         let apart = super::halves_apart(on);
+         assert!(apart.halves_local && !apart.halves_exchange && !apart.halves_walk && !apart.halves_whole_wave);
+         assert_ne!(crate::shader_cache::translation_build(on), crate::shader_cache::translation_build(apart));
+-        assert_eq!(uav_size(Some(&super::HALVES_APART.join(","))).1.len(), 27);
++        let (_, programs) = uav_size(Some(&super::HALVES_APART.join(",")));
++        assert_eq!(programs.len(), super::HALVES_APART.len());
++        for whole_wave in [
++            "0c028454b58543f0", "2da4beb386509b77", "2f03a2df10503cef",
++            "51e19585b4753814", "5c6224a6bc3a4066", "d3e5b737ea7cc150",
++        ] {
++            assert!(!programs.iter().any(|program| program == whole_wave));
++        }
+     }
+ 
+     #[test]
+diff --git a/crates/winmac-hle/src/modules/gameinput.rs b/crates/winmac-hle/src/modules/gameinput.rs
+index 1ffbe58..4be390c 100644
+--- a/crates/winmac-hle/src/modules/gameinput.rs
++++ b/crates/winmac-hle/src/modules/gameinput.rs
+@@ -2529,6 +2529,19 @@ mod host {
+         *HOST_PADS.get_or_init(|| std::env::var("WINMAC_HOST_PADS").as_deref() != Ok("0"))
+     }
+ 
++    fn select_xinput_slot(slot: usize, preferred: Option<usize>) -> Option<usize> {
++        match preferred {
++            Some(index @ 1..=4) => (slot == 0).then_some(index - 1),
++            _ => Some(slot),
++        }
++    }
++
++    fn host_xinput_slot(slot: usize) -> Option<usize> {
++        static PREFERRED: OnceLock<Option<usize>> = OnceLock::new();
++        let preferred = PREFERRED.get_or_init(|| std::env::var("WINMAC_XINPUT_SLOT").ok()?.parse().ok());
++        select_xinput_slot(slot, *preferred)
++    }
++
+     fn poll_xinput_hw(slot: usize) -> Option<(PadState, u32)> {
+         let mut state = XINPUT_STATE::default();
+         // SAFETY: room for the state.
+@@ -2914,6 +2927,7 @@ mod host {
+                     }
+                 }
+             }
++            let slot = host_xinput_slot(slot)?;
+             if async_xinput_on() {
+                 let allowed = self.rearm.may_ask(t);
+                 let xinput = AsyncXInput::get();
+@@ -3027,6 +3041,7 @@ mod host {
+             if !host_pads_enabled() {
+                 return;
+             }
++            let Some(slot) = host_xinput_slot(slot) else { return; };
+             // macOS port: `WINMAC_PAD_RUMBLE=0` drops it; not while
+             // `WINMAC_PAD_REARM` re-arms XInput.
+             let allowed = self.rearm.rumble(slot, low, high, t);
+@@ -3195,6 +3210,15 @@ mod host {
+         focused_window().is_some()
+     }
+ 
++    #[test]
++    fn preferred_xinput_slot_routes_input_and_feedback_to_one_port() {
++        assert_eq!(select_xinput_slot(0, None), Some(0));
++        assert_eq!(select_xinput_slot(3, None), Some(3));
++        assert_eq!(select_xinput_slot(0, Some(3)), Some(2));
++        assert_eq!(select_xinput_slot(1, Some(3)), None);
++        assert_eq!(select_xinput_slot(2, Some(8)), Some(2));
++    }
++
+     #[test]
+     fn host_pads_convert_to_console_pads() {
+         let pad = XINPUT_GAMEPAD {
+diff --git a/docs/tuning.md b/docs/tuning.md
+index c76b5be..186552a 100644
+--- a/docs/tuning.md
++++ b/docs/tuning.md
+@@ -242,7 +242,7 @@ the launcher defaults unchanged. Omit `WINMAC_APPLE78` to turn it off.
+ 
+ For single uncounted dispatches, `WINMAC_METAL_DIRECT_INDIRECT_COMPUTE=3` fences after explicit barriers only. Use mode 2 if the producer can write arguments without a barrier.
+ 
+-`WINMAC_METAL_DIRECT_INDIRECT_COMPUTE=5` is mode 1, but the first indirect dispatch behind a `WINMAC_DRAIN_BEFORE` commit (by default the meshlet cull, whose stale arguments make far scenery blink) still goes through the clamp. For the GPU time the clamp of every dispatch costs (`0`). The launcher's default on Apple family 10 (M5, M6), played on an M5 Pro; the others keep `0`. In play on Apple family 9 (base M4, 16 GB, one tester, one run each: on, off, on): 23.1, 23.2 and 23.5 fps, so no clear gain; the GPU time of one scene fell by 1 to 2 ms at most, which is within the noise. Blinking was not checked. In a test on Apple family 10 (M5 Pro) 400 small dispatches took 0.7 to 1.1 ms with it and 5.4 to 7.0 ms with `0`. The dispatches it runs directly are not capped: a record the title filled with garbage is the GPU's to run.
++`WINMAC_METAL_DIRECT_INDIRECT_COMPUTE=5` is mode 1, but the first indirect dispatch behind a `WINMAC_DRAIN_BEFORE` commit (by default the meshlet cull, whose stale arguments make far scenery blink) still goes through the clamp. For the GPU time the clamp of every dispatch costs (`0`). The launcher defaults to `0`. Mode `5` is available for comparison. On an M5, combining it with targeted alias barriers raised GPU time. In play on Apple family 9 (base M4, 16 GB, one tester, one run each: on, off, on): 23.1, 23.2 and 23.5 fps, so no clear gain; the GPU time of one scene fell by 1 to 2 ms at most, which is within the noise. Blinking was not checked. In a test on Apple family 10 (M5 Pro) 400 small dispatches took 0.7 to 1.1 ms with it and 5.4 to 7.0 ms with `0`. The dispatches it runs directly are not capped: a record the title filled with garbage is the GPU's to run.
+ 
+ On M2 the profile sets `WINMAC_METAL_DIRECT_INDIRECT_COMPUTE=4`.
+ It keeps the mode 2 fence after a barrier. On a pipeline change it skips
+@@ -846,7 +846,7 @@ Balanced, FSR 4, `RAYS=1`). Each one can be turned off on its own if it misbehav
+ | `WINMAC_CUBE_DIRECT` | off; `1` on Apple family 9 | Applies to: Apple family 9 (M3, M4), measured on an M3 Max only. `1`: a cube map lookup gets the direction itself, not the console's face and coordinates turned back into one. At most 1/255 off in a test picture |
+ | `WINMAC_TYPED_ONE` | off; `1` on Apple family 9 | Applies to: Apple family 9 (M3, M4), measured on an M3 Max only. `1`: a typed buffer is read and written one way whatever its format, with no lookup and branch. All 40 formats gave the same bits both ways on that GPU; not checked on others |
+ | `WINMAC_SLOT_NULLS` | off; `1` on Apple family 9 | Applies to: Apple family 9 (M3, M4), measured on an M3 Max only. `1`: a raw or structured buffer is read without first asking whether its slot holds a buffer; empty slots already read as zeros. A wrong index that lands on a ray-tracing structure reads its header, not zeros. Writes are still checked. Needs `WINMAC_METAL_BOUNDS=0` |
+-| `WINMAC_METAL_TILE_KINDS` | off (`1` to try, made for Apple family 9) | Uses 16x16 or 32x16 tiles for the render passes that are faster with them (table in `tools/metal/bridge/tile-kinds.h`). Same picture. Metal 4 queue only. Measured on an M3 Max only: 0.69 ms (±0.10) less per frame standing still at 1536x960 to 2304x1440, 0.73 (±0.22) while turning, and 0.69 ms (±0.09) less GPU time at 1152x720 to 1728x1080. The table goes by pass size, so other resolutions get less out of it |
++| `WINMAC_METAL_TILE_KINDS` | off (`1` to try) | Uses 16x16 or 32x16 tiles for the render passes that are faster with them (table in `tools/metal/bridge/tile-kinds.h`). Same picture. Metal 4 queue only. On an M3 Max: 0.69 ms (±0.10) less per frame standing still at 1536x960 to 2304x1440, 0.73 (±0.22) while turning, and 0.69 ms (±0.09) less GPU time at 1152x720 to 1728x1080. The table goes by pass size, so other resolutions get less out of it. `m1-max` selects the matching table on M1 Max at 720p or 1800p with 45% render scale, or 1080p with 58%. Default tile sizes apply outside these combinations. At 576×336 to 1280×720, in one 60 s city run the mean GPU time moved from 41.16 to 40.76 ms and the median window's p95 frame time rose. At 1440×816 to 3200×1800, the surveyed table targets the main geometry pass, depth atlas and selected small render targets. |
+ | `WINMAC_METAL_TILE_SURVEY` | off | For making that table on another chip. Times every render pass in all three tile sizes and logs the result every 30 s. Needs `WINMAC_METAL_GPU_TIMES=1` |
+ | `WINMAC_HALVES_LDS_ORDER` | four programs (launcher) | Compute programs, by hash, that get waits for the other half of a 64-lane wave where they share group memory. Without them the brightness grid has wrong values at random. Empty: none |
+ | `WINMAC_HALVES_LOCAL_FOR` | unset | Compute programs, by hash, whose two halves of a 64-lane wave run as waves of their own, without the hand-overs that keep them in step: faster and less exact. `known` names 27 of them: 3.4 to 2.0 ms of GPU time a frame on an M5 (Apple family 10), standing; not measured on other families. Leave it out if shadows, hair or trees flicker |
+diff --git a/tools/macos/benchmark.py b/tools/macos/benchmark.py
+index ddfd013..9776fd2 100644
+--- a/tools/macos/benchmark.py
++++ b/tools/macos/benchmark.py
+@@ -112,18 +112,23 @@ def copy_tree(src: Path, dst: Path) -> None:
+     shutil.copytree(src, dst, symlinks=True)
+ 
+ 
+-def uncap_copy(data: Path) -> int:
+-    """Set the F10 menu's saved frame-rate cap to default in the private copy: it wins over WINMAC_FRAME_RATE."""
++def uncap_copy(data: Path, lock_display: bool = False) -> int:
++    """Let the run's frame cap and optional display switches win in the private save copy."""
++    fields = b"frame_rate|hdr|upscaler|frame_generation" if lock_display else b"frame_rate"
++    assignment = re.compile(rb"(?mi)^([ \t]*(?:" + fields + rb")[ \t]*=[ \t]*)[^\r\n]*")
+     changed = 0
+     for path in data.glob("*/settings.ini"):
++        if path.is_symlink() or path.parent.is_symlink():
++            if lock_display:
++                raise ValueError("the private settings are linked to another file")
++            continue
+         text = path.read_bytes()
+-        new = re.sub(rb"(?m)^(frame_rate[ \t]*=[ \t]*)[^\r\n]*", rb"\1default", text)
++        new = assignment.sub(rb"\1default", text)
+         if new != text:
+             path.write_bytes(new)
+             changed += 1
+     return changed
+ 
+-
+ def menu_choices(data: Path) -> dict[str, str]:
+     """The F10 menu's saved choices in the private copy: they win over the switches, so the report names them."""
+     found: dict[str, str] = {}
+@@ -418,6 +423,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+     p.add_argument("--frame-rate", type=int, default=120,
+                    help="title frame-rate limit (default: 120, uncapped for comparison)")
+     p.add_argument("--framegen", action="store_true", help="enable MetalFX 2x frame generation (off by default)")
++    p.add_argument("--lock-display", action="store_true",
++                   help="apply the requested HDR, upscaler and frame generation in the private settings copy")
+     p.add_argument("--timeout", type=int, default=1800, help="seconds before stopping a stuck run (default: 1800)")
+     p.add_argument("--keep-data", action="store_true", help="keep the private saves copy after the run")
+     p.add_argument("--list", action="store_true", help="list saved benchmarks and exit")
+@@ -593,6 +600,52 @@ def write_windows_csv(path: Path, windows: list[dict]) -> None:
+             out.writerow(w)
+ 
+ 
++def native_evidence(result: dict, log: str, *, unsigned: bool) -> dict | None:
++    """Export measured SDR native frames without save data, paths, or free-form notes."""
++    settings = result["settings"]
++    if unsigned or not result["comparable"] or settings["framegen"]:
++        return None
++    begin = log.find("benchmark frame start ")
++    end = log.find("benchmark frame end ", begin)
++    if begin < 0 or end < 0:
++        return None
++    displayed = re.findall(r"pace32 display frame=\d+ fg=(\d+)", log[begin:end])
++    display_modes = re.findall(r"HDR mode: ([^\r\n]+)", log[:end])
++    if not displayed or set(displayed) != {"0"} or not display_modes or not display_modes[-1].startswith("disabled (SDR presentation)"):
++        return None
++    sizes = re.findall(r"MetalFX upscaler context created mode=Temporal[^\n]*?max_render=\[(\d+),\s*(\d+)\]"
++                       r" max_output=\[(\d+),\s*(\d+)\]", log[:end])
++    if not sizes:
++        return None
++    render_w, render_h, output_w, output_h = sizes[-1]
++    output = f"{output_w}x{output_h}"
++    if output != settings["output"]:
++        return None
++    stats = result["windows"]
++    detail = result.get("menu", {}).get("detail_distance", result.get("switches", {}).get("WINMAC_DRAW_SCALE", ""))
++    return {
++        "format": 1,
++        "scene": {key: result["scene"][key] for key in ("id", "version")},
++        "hardware": {key: result["hardware"][key] for key in ("chip", "ram_gb", "gpu_cores", "model", "macos")},
++        "engine_version": result["app_version"],
++        "output": output,
++        "internal": f"{render_w}x{render_h}",
++        "console": settings["console"],
++        "rays": settings["rays"],
++        "detail_distance": float(detail) if re.fullmatch(r"\d(?:\.\d+)?", detail) else None,
++        "upscaler": "MetalFX Temporal",
++        "hdr": False,
++        "generated_frames": 0,
++        "duration_s": result["duration_s"],
++        "rendered_frames": result["frames"],
++        "native_fps": result["fps"],
++        "gpu_ms_mean": stats["gpu_ms_mean"],
++        "p95_ms_median": stats.get("p95_ms_median"),
++        "gpu_errors": stats["gpu_errors"],
++        "hitches_over_100ms": stats.get("over_100ms"),
++    }
++
++
+ def main(argv: list[str] | None = None) -> int:
+     args = parse_args(argv)
+     env_base = dict(os.environ)
+@@ -636,8 +689,12 @@ def main(argv: list[str] | None = None) -> int:
+     private_data = run_dir / "data"
+     source_data = default_data_dir(env_base) or SUPPORT / "Saves"
+     copy_tree(source_data, private_data)
++    try:
++        uncap_copy(private_data, args.lock_display)
++    except (OSError, ValueError) as exc:
++        shutil.rmtree(private_data, ignore_errors=True)
++        return refuse(str(exc))
+     menu = menu_choices(private_data)
+-    uncap_copy(private_data)
+     menu.pop("frame_rate", None)
+     env = build_env(args, private_data, played, env_base, overrides)
+     settings = effective_settings(env, scene["seconds"], json.loads(played.read_text())["clock"])
+@@ -676,7 +733,8 @@ def main(argv: list[str] | None = None) -> int:
+         print("PHASE done\nCancelled.", flush=True)
+         return 130
+     elapsed = time.monotonic() - started
+-    result, windows = inspect_log(log_path.read_text(errors="replace"), settings)
++    log_text = log_path.read_text(errors="replace")
++    result, windows = inspect_log(log_text, settings)
+     if not ended:
+         result["reasons"].append(f"Timed out after {args.timeout} s")
+     if ended and code != 0:
+@@ -704,6 +762,9 @@ def main(argv: list[str] | None = None) -> int:
+     })
+     write_windows_csv(run_dir / "windows.csv", windows)
+     (run_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
++    evidence = native_evidence(result, log_text, unsigned=args.unsigned)
++    if evidence is not None:
++        (run_dir / "evidence.json").write_text(json.dumps(evidence, indent=2) + "\n")
+     if not args.keep_data:
+         shutil.rmtree(private_data, ignore_errors=True)
+     print("PHASE done", flush=True)
+diff --git a/tools/macos/launcher/data/switches.json b/tools/macos/launcher/data/switches.json
+index 578a205..ee85565 100644
+--- a/tools/macos/launcher/data/switches.json
++++ b/tools/macos/launcher/data/switches.json
+@@ -206,7 +206,7 @@
+  {"key": "WINMAC_HALVES_LDS_ORDER", "name": "Order shared shader data", "summary": "Makes four shader programs wait where their two halves share data. Without it the brightness grid gets random wrong values.", "group": "Shaders", "values": "list of shader codes, or 1", "default": "four programs", "status": "stable"},
+  {"key": "WINMAC_HALVES_LDS_ROUNDS", "name": "Order hair shadow sharing", "summary": "Stops the two halves of some shader programs racing each other over shared data, which affected hair shadows.", "group": "Shaders", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_HALVES_LOCAL", "name": "Answer reads per half", "summary": "Lets split shader programs answer some reads from their own half. This is an approximation that lets those programs run.", "group": "Shaders", "values": "0|1", "default": "1", "status": "stable"},
+- {"key": "WINMAC_HALVES_LOCAL_FOR", "name": "Run shader halves apart", "summary": "Runs the two halves of chosen shaders on their own. Faster, but less exact: turn it off if shadows, hair or trees flicker.", "group": "Shaders", "values": "known, or a list of shader codes", "default": "unset", "effect": "M5, standing still: 3.4 to 2.0 ms of graphics time a frame.", "status": "opt-in"},
++ {"key": "WINMAC_HALVES_LOCAL_FOR", "name": "Run shader halves apart", "summary": "Runs the two halves of chosen shaders on their own. Faster, but less exact: turn it off if shadows, hair or trees flicker.", "group": "Shaders", "values": "known, or a list of shader codes", "default": "unset", "effect": "The list excludes six programs that need both halves for depth, light, shadows, motion blur or transparency.", "status": "opt-in"},
+  {"key": "WINMAC_HALVES_REPORT", "name": "Log split shader handling", "summary": "Translates the listed shader programs again and logs how each was split for the Mac GPU.", "group": "Diagnostics", "values": "list of shader IDs, or all", "default": "unset", "status": "diagnostic"},
+  {"key": "WINMAC_HALVES_SHARED_LDS", "name": "Unsynced shared shader data", "summary": "Lets the two halves of a shader program share scratch data without waiting for each other, so those programs can run.", "group": "Shaders", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_HALVES_WALK", "name": "Walk skipped shader code", "summary": "Runs all threads through some skipped shader code so values can be passed between halves exactly.", "group": "Shaders", "values": "0|1", "default": "1", "needs": "WINMAC_HALVES_EXCHANGE=1", "status": "stable"},
+@@ -234,6 +234,7 @@
+  {"key": "WINMAC_HEAT_HAZE", "name": "Heat haze", "summary": "The shimmer over hot roads. Off removes it. The sky and the distant haze stay.", "group": "Picture", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_HELPER_DXC", "name": "Shader compiler path", "summary": "Names the shader compiler used while building WinMac. The build script sets it.", "group": "Setup", "values": "file path", "default": "auto", "status": "internal"},
+  {"key": "WINMAC_HIDDEN_CHECK", "name": "Lighter hidden object check", "summary": "Finds the objects hidden behind others with less processor work. The picture stays the same. Supported game build only. On by default.", "group": "Speed", "values": "0|1", "default": "1", "needs": "supported build", "status": "stable", "tested": {"10": "measured"}, "effect": "M5, without the game: 28 to 37% less time than the game's own code."},
++ {"key": "WINMAC_XINPUT_SLOT", "name": "Wine controller slot", "summary": "Routes one Wine controller slot to the primary gamepad. Unset allows all slots. Native DualSense keeps its normal route.", "group": "Controls", "values": "1|2|3|4", "default": "unset", "status": "opt-in"},
+  {"key": "WINMAC_HOST_PADS", "name": "Game controllers", "summary": "Reads game controllers paired with macOS. Pair them before you play.", "group": "Controls", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_HOT_CODE", "name": "Rewrite busy game loops", "summary": "Rewrites four busy loops in the game's own code to waste less processor time. Supported game build only.", "group": "Speed", "values": "0|1, or list of lock,jobs,stream,prefetch", "default": "unset", "tested": {"10": "measured"}, "effect": "M5 Pro: no measured change.", "status": "experiment"},
+  {"key": "WINMAC_IDLE_TEXTURE_MEMORY", "name": "Give back idle texture memory", "summary": "Returns memory that holds textures and texture data nothing has used for this many seconds. Try 60. What is needed again is prepared again.", "group": "Memory", "values": "seconds, 0 = off", "default": "0", "status": "experiment"},
+@@ -303,7 +304,7 @@
+  {"key": "WINMAC_METALFX_RIM", "name": "Smooth outlines in motion", "summary": "Draws the outlines of moving things smooth instead of in steps. Shows most at small render sizes.", "group": "Upscaling", "values": "0 to 1", "default": "0", "needs": "WINMAC_METALFX_CALM above 0", "status": "opt-in"},
+  {"key": "WINMAC_METALFX_SHARPNESS", "name": "Upscaler sharpness", "summary": "Overrides how much MetalFX output is sharpened. Unset, the game's own choice is used.", "group": "Upscaling", "values": "number; 0 is none", "default": "auto", "status": "opt-in"},
+  {"key": "WINMAC_METALFX_SOFT_LIGHT", "name": "Softer moving light", "summary": "Softens light that moves across still things, such as sun through leaves, which the upscaler otherwise frays.", "group": "Upscaling", "values": "0 to 1", "default": "0", "needs": "WINMAC_METALFX_RIM above 0", "status": "opt-in"},
+- {"key": "WINMAC_METALFX_TEMPORAL_CLAMP", "name": "Remove colored speckles", "summary": "Removes green or magenta speckles and fringes on edges in dark scenes. Turn it on if you see them.", "group": "Upscaling", "values": "0|1", "default": "0", "tested": {"10": "played"}, "status": "opt-in"},
++ {"key": "WINMAC_METALFX_TEMPORAL_CLAMP", "name": "Remove colored speckles", "summary": "Sanitizes negative and non-finite half-float colours before temporal scaling. Helps with green or magenta fringes.", "group": "Upscaling", "values": "0|1", "default": "0", "tested": {"10": "played", "7": "played"}, "status": "opt-in"},
+  {"key": "WINMAC_METALFX_UNCOVERED", "name": "Calmer picture behind movement", "summary": "Calms the trembling of what comes into view behind something that moves, such as the wall behind a head.", "group": "Upscaling", "values": "0 to 1", "default": "0", "needs": "WINMAC_METALFX_RIM above 0", "status": "opt-in"},
+  {"key": "WINMAC_METAL_ALIAS_MOST", "name": "Stricter memory sharing", "summary": "For coloured squares on glass: render targets share memory only where the game overlaps nearly all of the smaller one. Uses about 200 MB more.", "group": "Memory", "values": "0|1", "default": "0", "needs": "WINMAC_METAL_ALIAS_SHARE", "status": "experiment"},
+  {"key": "WINMAC_METAL_ALIAS_SHARE", "name": "Share render target memory", "summary": "Lets render targets share memory the way the game expects, which saves memory. 0 turns it off.", "group": "Memory", "values": "0|1", "default": "1", "status": "stable"},
+@@ -344,7 +345,7 @@
+  {"key": "WINMAC_METAL_CONTENTION_RELIEF", "name": "Compute contention hint", "summary": "Gives the shader compiler a hint that reduces compute threads getting in each other's way. Turning it off is only for comparing.", "group": "Speed", "values": "0|1", "default": "1", "tested": {"9": "measured", "10": "measured"}, "effect": "Part of a switch set that together raised an M5 Pro from 34.4 to 38.5 fps.", "needs": "macOS 27", "status": "stable"},
+  {"key": "WINMAC_METAL_CPU_TIMES", "name": "Bridge timing report", "summary": "Writes a report every five seconds with GPU busy time, idle gaps and CPU time in the Metal layer.", "group": "Diagnostics", "values": "0|1", "default": "unset", "status": "diagnostic"},
+  {"key": "WINMAC_METAL_DEPTH_PLANE_COPY", "name": "Depth copy picture fix", "summary": "Copies depth data between two texture formats instead of dropping the copy. A picture fix that is normally left on.", "group": "Picture", "values": "0|1", "default": "1", "status": "stable"},
+- {"key": "WINMAC_METAL_DIRECT_INDIRECT_COMPUTE", "name": "Direct GPU-chosen compute jobs", "summary": "Runs some compute jobs straight from the game's own arguments. 5 is on by default on M5. 1 made far trees and buildings blink there.", "group": "GPU work", "values": "0|1|2|3|4|5", "default": "0", "tested": {"10": "played"}, "status": "stable", "families": {"10": "5"}},
++ {"key": "WINMAC_METAL_DIRECT_INDIRECT_COMPUTE", "name": "Direct GPU-chosen compute jobs", "summary": "Runs some compute jobs straight from the game's own arguments. The default clamps invalid counts. Mode 1 made distant scenery blink on M5.", "group": "GPU work", "values": "0|1|2|3|4|5", "default": "0", "tested": {"10": "played"}, "status": "opt-in"},
+  {"key": "WINMAC_METAL_DISCARD_LOADS", "name": "Skip loads of discarded targets", "summary": "Does not load picture targets the game itself threw away. Count only reports them; check paints wrongly skipped ones magenta.", "group": "GPU work", "values": "0|1|2|count|check|check2", "default": "0", "status": "experiment"},
+  {"key": "WINMAC_METAL_DISPLAY_SYNC", "name": "Wait for screen refresh", "summary": "Shows each frame in step with the display. Turn off to go past the display's rate, with possible tearing.", "group": "Picture", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_METAL_DLL", "name": "Metal bridge library path", "summary": "Where the Windows half of the Metal bridge is. The launch scripts set it.", "group": "Setup", "values": "file path", "default": "auto", "status": "internal"},
+@@ -430,7 +431,7 @@
+  {"key": "WINMAC_METAL_TEX_PLAIN", "name": "Uncompressed scattered textures", "summary": "M5 only. Turns off the GPU's texture compression where shaders write single points: 1 fog volumes, 2 noise volumes, 4 flat textures; add them up. Not measured yet.", "group": "GPU work", "values": "0 to 7", "default": "0", "status": "experiment"},
+  {"key": "WINMAC_METAL_TEX_VIEW_LEVELS", "name": "Smaller textures by view", "summary": "Makes textures only from the detail level in view, saving memory. The picture can look a little garbled in motion.", "group": "Memory", "values": "0|1", "default": "0", "effect": "Device peak 12.8 GiB against 13.8 GiB, same frame rate.", "status": "experiment"},
+  {"key": "WINMAC_METAL_THREAD_PRIORITY", "name": "Favour frame threads", "summary": "Keeps the threads a frame waits for on the fast processor cores. Try it if the processor, not the GPU, limits your Mac.", "group": "Speed", "values": "0|1 or a list of submit, completion, heap, upload", "default": "0", "tested": {"10": "measured"}, "effect": "M5 Pro: no change.", "status": "opt-in"},
+- {"key": "WINMAC_METAL_TILE_KINDS", "name": "Tile size per render pass", "summary": "Draws some parts of the picture in smaller tiles where that is faster on M3. The picture stays the same.", "group": "Speed", "values": "0|1", "default": "0", "tested": {"9": "measured"}, "effect": "M3 Max: 0.7 ms less per frame on one build, no change on another.", "needs": "The Metal 4 queue", "status": "opt-in"},
++ {"key": "WINMAC_METAL_TILE_KINDS", "name": "Tile size per render pass", "summary": "Chooses smaller render tiles for measured passes. The m1-max mode uses the M1 Max table for 720p or 1800p at 45%, or 1080p at 58%.", "group": "Speed", "values": "0|1|m1-max", "default": "0", "tested": {"9": "measured", "7": "measured"}, "effect": "M1 Max: measured on selected passes at 720p, 1080p and 1800p. M3 Max: 0.7 ms less per frame on one build, no change on another.", "needs": "The Metal 4 queue", "status": "opt-in"},
+  {"key": "WINMAC_METAL_TILE_SURVEY", "name": "Time tile sizes", "summary": "Times every render pass in three tile sizes and logs the result, to find the fastest ones for your Mac.", "group": "Diagnostics", "values": "0|1", "default": "0", "needs": "WINMAC_METAL_GPU_TIMES=1", "status": "internal"},
+  {"key": "WINMAC_METAL_TRACK_LEVELS", "name": "Watch only uploaded levels", "summary": "Watches only the texture levels that were loaded, cutting processor overhead. Turn off if a texture stays blurry or out of date.", "group": "Speed", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_METAL_TWIN_JOIN", "name": "Join depth copies", "summary": "Runs neighbouring copies of shadow and depth textures as one group, so the graphics chip waits once instead of for each. On by default on M5.", "group": "GPU work", "values": "0|1", "default": "0", "status": "stable", "families": {"10": "1"}, "tested": {"10": "measured"}},
+@@ -541,7 +542,7 @@
+  {"key": "WINMAC_SDL_MFI", "name": "Bluetooth pads Wine misses", "summary": "0 lets Wine read a Bluetooth controller that macOS claims, such as an 8BitDo. Quit Wine first.", "group": "Controls", "values": "0|1", "default": "1", "status": "opt-in"},
+  {"key": "WINMAC_SEE_THROUGH_SHADOWS", "name": "Shadows of leaves and fences", "summary": "Raises the quality of shadows from things with holes in them. Costs speed.", "group": "World", "values": "0 to 3", "default": "unset", "status": "opt-in"},
+  {"key": "WINMAC_SERIES_S_POOLS", "name": "Less memory at 16:10", "summary": "On the Series S profile, a 16:10 or other custom output takes about 1 GB less memory for its picture, for 16 GB Macs. If the game stops at the start, turn it off.", "group": "Memory", "values": "fit", "default": "unset", "needs": "the Series S profile and an output size that is not 16:9", "status": "experiment"},
+- {"key": "WINMAC_SET", "name": "Performance & memory preset", "summary": "A tested group of switches. 16 GB Mac gives memory back sooner. Settings you change yourself win over the preset.", "group": "Memory", "values": "16gb|m4max-seriesx", "default": "unset", "tested": {"9": "measured"}, "status": "stable"},
++ {"key": "WINMAC_SET", "name": "Performance & memory preset", "summary": "A tested group of switches. 16 GB Mac gives memory back sooner. Select M1 Max Qualità to apply 720p SDR, MetalFX temporal and 3× frame generation.", "group": "Memory", "values": "16gb|m1-max-quality|m4max-seriesx", "default": "unset", "tested": {"7": "measured", "9": "measured"}, "status": "stable"},
+  {"key": "WINMAC_SETTINGS_MENU", "name": "In-game settings (F10)", "summary": "Lets F10 open quick settings over the game.", "group": "Controls", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_SHADERS_DIR", "name": "Your own shader folder", "summary": "Folder of your own replacement shaders. They are compiled when WinMac is built, and picking a folder turns on hardware rays.", "group": "Shaders", "values": "folder path", "default": "unset", "needs": "a rebuild after adding shaders", "status": "opt-in"},
+  {"key": "WINMAC_SHADER_BITS", "name": "Skip unused numbers", "summary": "Leaves out numbers and checks in shaders that change nothing. On by itself on M3 and M4. Changing it translates shaders again.", "group": "Shaders", "values": "0|1", "default": "0", "families": {"9": "1"}, "tested": {"9": "measured"}, "effect": "Measured together with the other lighter shaders on an M3 Max only.", "status": "stable"},
+diff --git a/tools/macos/metal-bridge.sh b/tools/macos/metal-bridge.sh
+index 7dc4c7b..6612e59 100755
+--- a/tools/macos/metal-bridge.sh
++++ b/tools/macos/metal-bridge.sh
+@@ -4702,27 +4702,19 @@ static int mfx_temporal_clamp_enabled(void)
+     return enabled;
+ }
+ 
++#include "mfx-temporal-clamp.h"
++
+ static id<MTLComputePipelineState> mfx_temporal_clamp_pipeline(void)
+ {
+     static id<MTLComputePipelineState> pso;
+     static dispatch_once_t once;
+     dispatch_once(&once, ^{
+-        NSString *source =
+-            @"#include <metal_stdlib>\n"
+-            @"using namespace metal;\n"
+-            @"kernel void clamp(texture2d<float,access::read> color [[texture(0)]],\n"
+-            @"                  texture2d<float,access::write> dst [[texture(1)]],\n"
+-            @"                  uint2 p [[thread_position_in_grid]]) {\n"
+-            @"    if (p.x >= dst.get_width() || p.y >= dst.get_height()) return;\n"
+-            @"    float4 c = color.read(p);\n"
+-            @"    c.rgb = select(float3(0.0f), max(c.rgb, 0.0f), isfinite(c.rgb));\n"
+-            @"    dst.write(c, p);\n"
+-            @"}";
+         NSError *error = nil;
+-        id<MTLLibrary> lib = [device newLibraryWithSource:source options:nil error:&error];
++        id<MTLLibrary> lib = [device newLibraryWithSource:mfx_temporal_clamp_source options:nil error:&error];
+         if (lib) {
+-            id<MTLFunction> f = [lib newFunctionWithName:@"clamp"];
++            id<MTLFunction> f = [lib newFunctionWithName:@"clamp_color"];
+             if (f) pso = [device newComputePipelineStateWithFunction:f error:&error];
++            if (pso) fprintf(stderr, "winmac_metal: temporal colour clamp active for RGBA16Float\n");
+             if (!pso) fprintf(stderr, "winmac_metal: temporal clamp pipeline: %s\n",
+                 error.localizedDescription.UTF8String ?: "?");
+         } else {
+diff --git a/tools/macos/play-main-mac.sh b/tools/macos/play-main-mac.sh
+index 7ada01f..52a8c11 100755
+--- a/tools/macos/play-main-mac.sh
++++ b/tools/macos/play-main-mac.sh
+@@ -346,10 +346,9 @@ if [ "${WINMAC_GPU:-}" = metal ]; then
+   # The sun's shadow for every pixel, by the title's own programs for it: edges in the sun lose their teeth. On Apple
+   # family 10 (M5, M6), where it costs little (an M6 is not measured). On the other families it comes with WINMAC_PRO_LOOK=1. 0 turns it off.
+   if [ "$fg_family" = 1010 ]; then d WINMAC_FULL_SUN_SHADOWS 1; fi
+-  # Indirect dispatches from the title's own arguments, but for the first behind a WINMAC_DRAIN_BEFORE commit (the meshlet
+-  # cull), which keeps the clamp (5): on for Apple family 10 (M5, M6), where far trees and buildings stayed steady in play
+-  # on an M5 Pro. 1 runs that one directly too and made them blink there. The other families take the clamp (0); on family 8 repro-native.sh may have set 4 before this.
+-  if [ "$fg_family" = 1010 ]; then d WINMAC_METAL_DIRECT_INDIRECT_COMPUTE 5; else d WINMAC_METAL_DIRECT_INDIRECT_COMPUTE 0; fi
++  # Clamp indirect dispatch counts by default. Keep explicit overrides, including the Apple 8 trial
++  # selected by repro-native.sh. Mode 5 raised GPU time with targeted alias barriers on an M5.
++  d WINMAC_METAL_DIRECT_INDIRECT_COMPUTE 0
+   # Processor work of the title and of WinMac's own threads done in a shorter way, with the same results: pauses without
+   # a Wine timer, two yields in the middle of a frame left out, the search for hidden objects, bone matrices, the path
+   # search's table and the sound mixer's filters. Those that replace the title's code act on the supported build only.
+diff --git a/tools/macos/test_benchmark.py b/tools/macos/test_benchmark.py
+index 100c75c..5ead9ae 100644
+--- a/tools/macos/test_benchmark.py
++++ b/tools/macos/test_benchmark.py
+@@ -40,6 +40,25 @@ def log(complete: bool = True, errors: int = 0, disturbance: bool = False, windo
+ 
+ 
+ class BenchmarkTests(unittest.TestCase):
++    def test_native_evidence_checks_real_display_and_omits_paths(self):
++        settings = {**SETTINGS, "output": "1920x1080"}
++        text = "HDR mode: disabled (SDR presentation)\n"
++        text += "MetalFX upscaler context created mode=Temporal flags=0 max_render=[1120, 624] max_output=[1920, 1080]\n"
++        text += log().replace("benchmark frame start 100\n", "benchmark frame start 100\npace32 display frame=101 fg=0\n")
++        result, _ = benchmark.inspect_log(text, settings)
++        result.update(settings=settings, scene={"id": "example", "version": 1, "start": [1, 2, 3]},
++                      hardware=dict.fromkeys(("chip", "ram_gb", "gpu_cores", "model", "macos")),
++                      app_version="test", log="/private/test/log.txt", comment="private note")
++        evidence = benchmark.native_evidence(result, text, unsigned=False)
++        self.assertEqual(evidence["internal"], "1120x624")
++        self.assertEqual(evidence["generated_frames"], 0)
++        self.assertNotIn("log", evidence)
++        self.assertNotIn("comment", evidence)
++        self.assertNotIn("start", evidence["scene"])
++        self.assertIsNone(benchmark.native_evidence(result, text.replace("fg=0", "fg=1"), unsigned=False))
++        self.assertIsNone(benchmark.native_evidence(result, text.replace("1920, 1080", "1280, 720"), unsigned=False))
++        self.assertIsNone(benchmark.native_evidence(result, text, unsigned=True))
++
+     def test_parses_a_complete_measured_window(self):
+         result, windows = benchmark.inspect_log(log(), SETTINGS)
+         self.assertTrue(result["valid"], result["reasons"])
+@@ -136,6 +155,27 @@ class BenchmarkTests(unittest.TestCase):
+             ini.write_text("; note = 1\nframe_generation = 1\ntaa = default\ndualsense_grip = 3\n[x]\n")
+             self.assertEqual(benchmark.menu_choices(Path(d)), {"frame_generation": "1"})
+ 
++    def test_locked_display_defaults_apply_only_in_the_private_copy(self):
++        import tempfile
++        with tempfile.TemporaryDirectory() as root:
++            data = Path(root) / "copy"
++            title = data / "title"
++            title.mkdir(parents=True)
++            ini = title / "settings.ini"
++            original = b"frame_rate=30\r\n  hdr = on\r\nupscaler = fsr4\r\nframe_generation = on\r\nmotion_blur = off\r\n"
++            ini.write_bytes(original)
++            self.assertTrue(benchmark.parse_args(["--lock-display"]).lock_display)
++            self.assertEqual(benchmark.uncap_copy(data, lock_display=True), 1)
++            self.assertEqual(benchmark.menu_choices(data), {"motion_blur": "off"})
++            self.assertIn(b"  hdr = default\r\n", ini.read_bytes())
++            saved = Path(root) / "settings.ini"
++            saved.write_bytes(original)
++            ini.unlink()
++            ini.symlink_to(saved)
++            with self.assertRaisesRegex(ValueError, "linked"):
++                benchmark.uncap_copy(data, lock_display=True)
++            self.assertEqual(saved.read_bytes(), original)
++
+     def test_only_this_runs_processes_are_stopped(self):
+         import subprocess
+         import time
+diff --git a/tools/macos/tests/tile-kinds.sh b/tools/macos/tests/tile-kinds.sh
+index f310a14..0800ecc 100755
+--- a/tools/macos/tests/tile-kinds.sh
++++ b/tools/macos/tests/tile-kinds.sh
+@@ -18,9 +18,32 @@ int main(void)
+         u64 pass[53] = { 0 };                       // 48x30, no targets, two draws, 32 instances: in the table
+         pass[48] = 48; pass[49] = 30;
+         const u64 two[] = { HEAD(K_DRAW, 6), 4, 0, 12, 16, 0, HEAD(K_DRAW, 6), 4, 0, 12, 16, 0, HEAD(K_END_PASS, 1) };
+-        CHECK(tile_kinds_side(pass, two, 0, 13) == 2);
++        const struct tile_profile m3 = select_tile_profile(@"Apple M3 Max", "2304x1440", "66%");
++        CHECK(tile_kinds_side(m3, pass, two, 0, 13) == 2);
+         pass[0] = 1;
+-        CHECK(tile_kinds_side(pass, two, 0, 13) == 0); // one more target: not in the table
++        CHECK(tile_kinds_side(m3, pass, two, 0, 13) == 0);
++        const struct tile_profile m1 = select_tile_profile(@"Apple M1 Max", "1280x720", "45%");
++        CHECK(!select_tile_profile(@"Apple M1 Max", "1280x720", "50%").count);
++        CHECK(!select_tile_profile(@"Apple M1 Max", "1664x936", "45%").count);
++        CHECK(select_tile_profile(@"Apple M1 Pro", "1280x720", "45%").kinds == tile_kinds);
++        pass[48] = 108; pass[49] = 64; pass[5] = 2; pass[10] = 3;
++        const u64 one[] = { HEAD(K_DRAW, 6), 4, 0, 12, 16, 0, HEAD(K_END_PASS, 1) };
++        CHECK(tile_kinds_side(m1, pass, one, 0, 7) == 2);
++        CHECK(tile_kinds_side(m3, pass, one, 0, 7) == 0);
++        const struct tile_profile m1_1800 = select_tile_profile(@"Apple M1 Max", "3200x1800", "45%");
++        CHECK(!select_tile_profile(@"Apple M1 Max", "3200x1800", "50%").count);
++        u64 atlas[53] = { 0 }, packed[128 * 6 + 1] = { 0 };
++        atlas[40] = 1; atlas[48] = 1536; atlas[49] = 6144;
++        for (size_t i = 0; i < 128; i++) packed[i * 6] = HEAD(K_DRAW, 6);
++        packed[128 * 6] = HEAD(K_END_PASS, 1);
++        CHECK(tile_kinds_side(m1_1800, atlas, packed, 0, 128 * 6 + 1) == 3);
++        CHECK(tile_kinds_side(m1, atlas, packed, 0, 128 * 6 + 1) == 0);
++        const struct tile_profile m1_1080 = select_tile_profile(@"Apple M1 Max", "1920x1080", "58%");
++        CHECK(!select_tile_profile(@"Apple M1 Max", "1920x1080", "45%").count);
++        atlas[48] = 1120; atlas[49] = 624;
++        for (size_t color = 0; color < 6; color++) atlas[5 * color] = 1;
++        CHECK(tile_kinds_side(m1_1080, atlas, packed, 0, 128 * 6 + 1) == 2);
++        CHECK(tile_kinds_side(m1_1800, atlas, packed, 0, 128 * 6 + 1) == 0);
+         id<MTLDevice> d = MTLCreateSystemDefaultDevice();
+         if (!d) { puts("tile-kinds: no Metal device, only checked the table"); return 0; }
+         NSError *e = nil;
+diff --git a/tools/metal/bridge/mtl4-cmd-submit.h b/tools/metal/bridge/mtl4-cmd-submit.h
+index fefe594..213d713 100644
+--- a/tools/metal/bridge/mtl4-cmd-submit.h
++++ b/tools/metal/bridge/mtl4-cmd-submit.h
+@@ -179,6 +179,15 @@ static int mtl4_shadow_encode(
+     return 1;
+ }
+ 
++static void mfx_inline_temporal_feedback(int encoded, id<MTL4CommitFeedback> feedback) API_AVAILABLE(macos(26.0))
++{
++    if (!encoded) return;
++    double duration = feedback.GPUStartTime > 0.0 ? feedback.GPUEndTime - feedback.GPUStartTime : 0.0;
++    if (mfx_inline_temporal_trip(encoded, feedback.error != nil, duration))
++        fprintf(stderr, "winmac_metal: inline MetalFX temporal buffer %s; switching to the older temporal queue\n",
++                feedback.error ? "failed" : "stalled");
++}
++
+ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0))
+ {
+     @autoreleasepool {
+@@ -405,6 +414,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         [alloc reset];
+         [cb4 beginCommandBufferWithAllocator:alloc];
+         int cb_open = 1, mid_committed = 0;
++        int cb_inline_temporal = 0;
+ 
+         // Size per-slot TLAB buffer (256 KiB baseline + stream bytes, min 1 MiB).
+         size_t want_tlab = (size_t)(((tlab_bytes + (256ull << 10) + 262143ull) & ~262143ull));
+@@ -662,6 +672,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+     os_unfair_lock_unlock(&residency_lock); \
+     [cb4 endCommandBuffer]; \
+     cb_open = 0; \
++    const int _mid_inline_temporal = cb_inline_temporal; \
++    cb_inline_temporal = 0; \
+     int _mid_slot = slot; \
+     dispatch_semaphore_t _mid_sem = mtl4_sem[_mid_slot]; \
+     NSMutableArray *_mid_ret = cb_retain; cb_retain = nil; \
+@@ -681,6 +693,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         atomic_fetch_sub(&cb_inflight, 1); \
+         mtl4_slow_note("mid", _mid_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime); \
+         atomic_store(&cb_last_done_ns, now_ns()); \
++        mfx_inline_temporal_feedback(_mid_inline_temporal, fb); \
+         int _fb_ok = (fb.error == nil); \
+         if (fb.error) { \
+             if (error_word) atomic_fetch_add(error_word, 1); \
+@@ -732,6 +745,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         // rest is encoded. The queue runs the parts in order, as for the other cuts within a submission.
+         const u64 ec_ns = mtl4_early_commit_ns();
+         u64 ec_began = ec_ns ? now_ns() : 0;
++        const struct tile_profile tiles = live_tile_profile(device);
+         // Main stream decode loop.
+         while (at < a->words) {
+             u64 header = w[at];
+@@ -1714,8 +1728,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                 BOOL will_split = (pass_has & PASS_UNKNOWN) ? mtl4_pass_has_inpass_split(w, at + len, a->words) != 0
+                                                             : (pass_has & PASS_SPLITS) != 0;
+                 MTL4RenderPassDescriptor *rpd4 = mtl4_make_render_pass_desc(o, NO, will_split);
+-                const uint32_t survey = tile_survey() ? tile_kind(o, w, at + len, a->words) : 0;
+-                tile_set(rpd4, survey ? survey & 3 : tile_kinds_side(o, w, at + len, a->words));
++                const uint32_t survey = tile_survey() ? tile_kind(o, w, at + len, a->words)
++                    | (1u + (uint32_t)((u64)CFAbsoluteTimeGetCurrent() % 3)) : 0;
++                tile_set(rpd4, survey ? survey & 3 : tile_kinds_side(tiles, o, w, at + len, a->words));
+                 if (gt4_heap && gt_n < GT_MAX) {
+                     [cb4 writeTimestampIntoHeap:(id<MTL4CounterHeap>)gt4_heap atIndex:(NSUInteger)(2 * gt_n)];
+                     gt_cur = &gt_rec[gt_n]; memset(gt_cur, 0, sizeof(*gt_cur)); M4_GT_PRE();
+@@ -3018,7 +3033,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+ #endif
+                     // Prefer inline MTL4FXTemporalScaler (zero cross-queue hops) unless FSR 4 is requested.
+ #if WINMAC_HAVE_MTL4FX
+-                    if (!want_fsr4 && mtl4_fx_enabled()) {
++                    if (!want_fsr4 && !mfx_inline_temporal_off() && mtl4_fx_enabled()) {
+                         id<MTLTexture> mfx_depth = depth_tex;
+                         struct mfx_temporal_key want_mfx = want;
+                         struct drop_args da;
+@@ -3163,6 +3178,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                                     gt_cur->pipe = GT_MFX_TEMPORAL; gt_cur->pipes = 1; gt_cur->last_pipe = GT_MFX_TEMPORAL;
+                                 }
+                                 [ts4 encodeToCommandBuffer:cb4];
++                                cb_inline_temporal = 1;
+                                 ts4.colorTexture = nil; ts4.depthTexture = nil;
+                                 ts4.motionTexture = nil; ts4.outputTexture = nil;
+                                 ts4.exposureTexture = nil; ts4.reactiveMaskTexture = nil;
+@@ -3346,7 +3362,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                             mfx_temporal.motionVectorScaleY = (isfinite(mvy) ? mvy : 1.0f) * env_mv_sign_y;
+                             mfx_temporal.depthReversed = (uflags & 0x8ull) != 0 ? YES : NO;
+                             mfx_temporal.preExposure = (isfinite(pre_exp) && pre_exp > 0.0f) ? pre_exp : 1.0f;
+-                            mfx_temporal.reset = (reset || just_created) ? YES : NO;
++                            static int reset_after_inline_failure; // submit_lock
++                            int switching = mfx_inline_temporal_off() && !reset_after_inline_failure;
++                            mfx_temporal.reset = (reset || just_created || switching) ? YES : NO;
+                             mfx_temporal.fence = nil; // Ordering handled by mtl4_xev shared event.
+                             id<MTLCommandBuffer> mfx_cb = [queue commandBuffer];
+                             mtl4_sync_to_m3(mfx_cb);
+@@ -3365,7 +3383,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                             previous_fsr4_m4 = encoded_fsr4;
+                             previous_f4 = current_f4;
+ #endif
+-                            if (!encoded_fsr4) [mfx_temporal encodeToCommandBuffer:mfx_cb];
++                            if (!encoded_fsr4) {
++                                [mfx_temporal encodeToCommandBuffer:mfx_cb];
++                                if (switching) reset_after_inline_failure = 1;
++                            }
+                             mfx_temporal.colorTexture = nil; mfx_temporal.depthTexture = nil;
+                             mfx_temporal.motionTexture = nil; mfx_temporal.outputTexture = nil;
+                             mfx_temporal.exposureTexture = nil; mfx_temporal.reactiveMaskTexture = nil;
+@@ -3710,6 +3731,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                 [cb4 endCommandBuffer];
+                 // Its barriers never run: what they were for is owed again.
+                 mtl4_alias_due = mtl4_alias_due_cpass = mtl4_alias_due_render = mtl4_alias_due_pass = 1;
++                // An encoded scaler also has history on a buffer that will never run.
++                if (mfx_inline_temporal_trip(cb_inline_temporal, 1, 0.0))
++                    fprintf(stderr, "winmac_metal: discarded inline MetalFX temporal buffer; switching to the older temporal queue\n");
+             }
+             if (mid_committed) {
+                 u64 err_serial = ++last_serial;
+@@ -3761,6 +3785,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+             atomic_fetch_sub(&cb_inflight, 1);
+             mtl4_slow_note("submit", end_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime);
+             atomic_store(&cb_last_done_ns, now_ns());
++            mfx_inline_temporal_feedback(cb_inline_temporal, fb);
+             int fb_ok = (fb.error == nil);
+             if (fb.error) {
+                 if (error_word) atomic_fetch_add(error_word, 1);
+diff --git a/tools/metal/bridge/mtl4-fx.h b/tools/metal/bridge/mtl4-fx.h
+index 1b3b02e..01de793 100644
+--- a/tools/metal/bridge/mtl4-fx.h
++++ b/tools/metal/bridge/mtl4-fx.h
+@@ -11,6 +11,8 @@
+ #define WINMAC_HAVE_MTL4FX 0
+ #endif
+ 
++#include "mfx-temporal-recovery.h"
++
+ #if WINMAC_HAVE_MTL4FX
+ 
+ #include "fg-on-step-show.h"
+@@ -219,7 +221,7 @@ static id mtl4_make_temporal_scaler(struct mfx_temporal_key key)
+ #ifdef WINMAC_HAVE_FSR4
+         if (fsr4_requested()) return nil;
+ #endif
+-        if (!mtl4_fx_enabled() || ![MTLFXTemporalScalerDescriptor supportsMetal4FX:device]) return nil;
++        if (mfx_inline_temporal_off() || !mtl4_fx_enabled() || ![MTLFXTemporalScalerDescriptor supportsMetal4FX:device]) return nil;
+         return [mfx_descriptor(key) newTemporalScalerWithDevice:device compiler:(id<MTL4Compiler>)mtl4_fx_compiler];
+     }
+     return nil;
+diff --git a/tools/metal/bridge/tile-kinds.h b/tools/metal/bridge/tile-kinds.h
+index 0f44323..6942167 100644
+--- a/tools/metal/bridge/tile-kinds.h
++++ b/tools/metal/bridge/tile-kinds.h
+@@ -1,7 +1,7 @@
+ // Tile size per render pass. Some passes are faster with 16x16 or 32x16 tiles than with the default 32x32, others are much
+ // slower, so there's a table. The picture is the same either way.
+ //
+-// WINMAC_METAL_TILE_KINDS=1: use the table. Measured on an M3 Max only (Apple family 9).
++// WINMAC_METAL_TILE_KINDS=1: use the matching table. Measured on M3 Max and M1 Max.
+ // WINMAC_METAL_TILE_SURVEY=1: time every pass in all three sizes, for making a table for another chip. Needs
+ // WINMAC_METAL_GPU_TIMES=1. Logs every 30 s: mean ms, mean of squares and count for 32x32, 16x16 and 32x16.
+ 
+@@ -42,6 +42,53 @@ static const uint16_t tile_kinds[][7] = {
+     {1152, 720, 6, 1, 2, 0, 1}, {1152, 720, 6, 1, 3, 0, 2}, {1152, 720, 6, 1, 4, 0, 1}, {1152, 720, 8, 0, 0, 0, 1},
+     {1536, 1536, 0, 1, 2, 0, 2}, {1728, 1080, 1, 1, 0, 0, 2}, {1728, 1080, 2, 0, 0, 0, 1},
+ };
++// M1 Max, 576x336 scaled to 1280x720. Keep only the pass classes with lower GPU time
++// in both post-startup survey intervals. The attachment load/store actions are the same.
++static const uint16_t tile_kinds_m1_max[][7] = {
++    {576, 336, 6, 1, 4, 0, 1}, {576, 336, 2, 1, 4, 0, 1}, {576, 336, 6, 1, 2, 0, 1},
++    {576, 336, 6, 1, 3, 0, 1}, {576, 336, 3, 1, 3, 0, 1}, {576, 336, 1, 1, 2, 2, 1},
++    {576, 336, 0, 1, 4, 0, 1}, {64, 64, 1, 1, 3, 0, 1}, {108, 64, 3, 0, 0, 1, 1},
++    {18, 11, 0, 0, 1, 1, 2},
++};
++
++// M1 Max, 1440x816 scaled to 3200x1800. Use the measured tile sizes for the
++// main geometry, depth atlas and small render targets from Rush Hour.
++static const uint16_t tile_kinds_m1_max_1800p[][7] = {
++    {1440, 816, 6, 1, 4, 0, 1}, {1440, 816, 1, 1, 2, 2, 1},
++    {1536, 6144, 0, 1, 4, 0, 2}, {1536, 6144, 0, 1, 4, 1, 2},
++    {270, 154, 3, 0, 0, 1, 1}, {64, 64, 1, 1, 3, 0, 1},
++};
++
++// M1 Max, 1120x624 scaled to 1920x1080. The main geometry pass and these
++// smaller passes spent less GPU time at these tile sizes during the city survey.
++static const uint16_t tile_kinds_m1_max_1080p[][7] = {
++    {1120, 624, 6, 1, 4, 0, 1}, {1120, 624, 6, 1, 3, 0, 2},
++    {1120, 624, 6, 1, 2, 0, 1}, {1120, 624, 1, 1, 3, 1, 1},
++    {1120, 624, 1, 1, 2, 2, 1}, {1120, 624, 1, 0, 0, 0, 1},
++    {210, 118, 3, 0, 0, 1, 1}, {64, 64, 1, 1, 3, 0, 1},
++};
++
++struct tile_profile {
++    const uint16_t (*kinds)[7];
++    size_t count;
++};
++
++static struct tile_profile select_tile_profile(NSString *gpu, const char *output, const char *scale)
++{
++    if ([gpu isEqualToString:@"Apple M1 Max"]) {
++        if (!output || !scale) return (struct tile_profile){0};
++        if (!strcmp(output, "1920x1080") && !strcmp(scale, "58%"))
++            return (struct tile_profile){tile_kinds_m1_max_1080p, sizeof(tile_kinds_m1_max_1080p) / sizeof(*tile_kinds_m1_max_1080p)};
++        if (strcmp(scale, "45%")) return (struct tile_profile){0};
++        if (!strcmp(output, "1280x720"))
++            return (struct tile_profile){tile_kinds_m1_max, sizeof(tile_kinds_m1_max) / sizeof(*tile_kinds_m1_max)};
++        if (!strcmp(output, "3200x1800"))
++            return (struct tile_profile){tile_kinds_m1_max_1800p, sizeof(tile_kinds_m1_max_1800p) / sizeof(*tile_kinds_m1_max_1800p)};
++        return (struct tile_profile){0};
++    }
++    return (struct tile_profile){tile_kinds, sizeof(tile_kinds) / sizeof(*tile_kinds)};
++}
++
+ static int tile_survey(void)
+ {
+     static int on;
+@@ -64,33 +111,43 @@ static uint32_t tile_kind(const u64 *o, const u64 *w, u64 from, u64 words)
+     }
+     uint32_t colors = 0;
+     for (int i = 0; i < 8; i++) colors += o[5 * i] != 0;
+-    const uint32_t side = 1 + (uint32_t)((u64)CFAbsoluteTimeGetCurrent() % 3);
+-    return side | colors << 2 | (uint32_t)(o[40] != 0) << 6 | tile_bits(draws) << 7 | tile_bits(instances) << 12;
+-}
+-static int tile_kinds_on(void)
+-{
+-    static int on;
+-    static dispatch_once_t once;
+-    dispatch_once(&once, ^{
+-        const char *e = getenv("WINMAC_METAL_TILE_KINDS");
+-        on = e && !strcmp(e, "1");
+-        if (on) fprintf(stderr, "winmac_metal: WINMAC_METAL_TILE_KINDS=1: tile sizes for %zu kinds of render pass\n", sizeof(tile_kinds) / sizeof(*tile_kinds));
+-    });
+-    return on;
++    return colors << 2 | (uint32_t)(o[40] != 0) << 6 | tile_bits(draws) << 7 | tile_bits(instances) << 12;
+ }
+ // 0 if the pass isn't in the table.
+-static uint32_t tile_kinds_side(const u64 *o, const u64 *w, u64 from, u64 words)
++static uint32_t tile_kinds_side(struct tile_profile profile, const u64 *o, const u64 *w, u64 from, u64 words)
+ {
+-    if (!tile_kinds_on()) return 0;
++    size_t first = 0;
++    while (first < profile.count && (profile.kinds[first][0] != o[48] || profile.kinds[first][1] != o[49])) first++;
++    if (first == profile.count) return 0;
++
+     const uint32_t k = tile_kind(o, w, from, words), draws = k >> 7 & 31, inst = k >> 12;
+     const u64 key[6] = { o[48], o[49], k >> 2 & 15, k >> 6 & 1, draws / 2, (u64)(inst >= 3) + (inst >= 11) };
+-    for (size_t i = 0; i < sizeof(tile_kinds) / sizeof(*tile_kinds); i++) {
++    for (size_t i = first; i < profile.count; i++) {
++        const uint16_t *entry = profile.kinds[i];
++        if (entry[0] != key[0] || entry[1] != key[1]) continue;
+         int same = 1;
+-        for (int j = 0; j < 6 && same; j++) same = tile_kinds[i][j] == key[j];
+-        if (same) return tile_kinds[i][6] + 1u;
++        for (int j = 2; j < 6 && same; j++) same = entry[j] == key[j];
++        if (same) return entry[6] + 1u;
+     }
+     return 0;
+ }
++
++static struct tile_profile live_tile_profile(id<MTLDevice> gpu)
++{
++    static struct tile_profile profile;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        const char *mode = getenv("WINMAC_METAL_TILE_KINDS");
++        if (!mode) return;
++        NSString *name = gpu.name;
++        const int use_profile = !strcmp(mode, "1") || (!strcmp(mode, "m1-max") && [name isEqualToString:@"Apple M1 Max"]);
++        if (!use_profile) return;
++        profile = select_tile_profile(name, getenv("WINMAC_OUTPUT"), getenv("WINMAC_UPSCALER_MODE"));
++        fprintf(stderr, "winmac_metal: WINMAC_METAL_TILE_KINDS=%s: tile sizes for %zu kinds of render pass\n",
++                mode, profile.count);
++    });
++    return profile;
++}
+ // 0: leave it, 1: 32x32, 2: 16x16, 3: 32x16
+ static void tile_set(id pass, uint32_t side)
+ {
+diff --git a/tools/macos/tests/mfx-temporal-clamp.sh b/tools/macos/tests/mfx-temporal-clamp.sh
+new file mode 100755
+index 0000000..e14b08c
+--- /dev/null
++++ b/tools/macos/tests/mfx-temporal-clamp.sh
+@@ -0,0 +1,74 @@
++#!/bin/sh
++# Checks all binary16 bit patterns in the MetalFX colour sanitizer.
++set -eu
++root=$(cd "$(dirname "$0")/../../.." && pwd)
++tmp=$(mktemp -d "${TMPDIR:-/tmp}/mfx-temporal-clamp.XXXXXX")
++trap 'rm -rf "$tmp"' EXIT
++cat >"$tmp/test.m" <<'OBJC'
++#import <Foundation/Foundation.h>
++#import <Metal/Metal.h>
++#include <stdio.h>
++#include <stdint.h>
++#include "mfx-temporal-clamp.h"
++
++#define CHECK(x) do { if (!(x)) { fprintf(stderr, "clamp: %s\n", #x); return 1; } } while (0)
++enum { Width = 256, Height = 256, Pixels = Width * Height, BytesPerRow = Width * 8 };
++static uint16_t source[Pixels][4], result[Pixels][4];
++
++int main(void)
++{
++    @autoreleasepool {
++        id<MTLDevice> gpu = MTLCreateSystemDefaultDevice();
++        if (!gpu) { puts("clamp: no Metal device"); return 77; }
++        NSError *error = nil;
++        id<MTLLibrary> library = [gpu newLibraryWithSource:mfx_temporal_clamp_source options:nil error:&error];
++        id<MTLFunction> function = [library newFunctionWithName:@"clamp_color"];
++        CHECK(function != nil);
++        id<MTLComputePipelineState> pipeline = [gpu newComputePipelineStateWithFunction:function error:&error];
++        CHECK(pipeline != nil);
++        MTLTextureDescriptor *descriptor =
++            [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
++                                                              width:Width height:Height mipmapped:NO];
++        descriptor.storageMode = MTLStorageModeShared;
++        descriptor.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
++        id<MTLTexture> input = [gpu newTextureWithDescriptor:descriptor];
++        id<MTLTexture> output = [gpu newTextureWithDescriptor:descriptor];
++        CHECK(input && output);
++        for (unsigned i = 0; i < Pixels; i++) {
++            source[i][0] = (uint16_t)i;
++            source[i][1] = (uint16_t)(i + 917);
++            source[i][2] = (uint16_t)(i ^ 0x92ac);
++            source[i][3] = i % 2 ? 0x3c00 : 0x3800;
++        }
++        const MTLRegion region = MTLRegionMake2D(0, 0, Width, Height);
++        [input replaceRegion:region mipmapLevel:0 withBytes:source bytesPerRow:BytesPerRow];
++        id<MTLCommandQueue> queue = [gpu newCommandQueue];
++        id<MTLCommandBuffer> command = [queue commandBuffer];
++        id<MTLComputeCommandEncoder> encoder = [command computeCommandEncoder];
++        CHECK(encoder);
++        [encoder setComputePipelineState:pipeline];
++        [encoder setTexture:input atIndex:0];
++        [encoder setTexture:output atIndex:1];
++        [encoder dispatchThreads:MTLSizeMake(Width, Height, 1) threadsPerThreadgroup:MTLSizeMake(8, 8, 1)];
++        [encoder endEncoding];
++        [command commit];
++        [command waitUntilCompleted];
++        CHECK(command.status == MTLCommandBufferStatusCompleted);
++        [output getBytes:result bytesPerRow:BytesPerRow fromRegion:region mipmapLevel:0];
++        for (unsigned i = 0; i < Pixels; i++) {
++            for (unsigned c = 0; c < 3; c++) {
++                uint16_t expected = source[i][c] < 0x7c00 ? source[i][c] : 0;
++                if (result[i][c] != expected) {
++                    fprintf(stderr, "clamp: %04x became %04x, expected %04x\n", source[i][c], result[i][c], expected);
++                    return 1;
++                }
++            }
++            CHECK(result[i][3] == source[i][3]);
++        }
++        printf("clamp: %u binary16 values checked per colour channel on %s\n", Pixels, gpu.name.UTF8String);
++        return 0;
++    }
++}
++OBJC
++clang -fobjc-arc -iquote "$root/tools/metal/bridge" -framework Foundation -framework Metal "$tmp/test.m" -o "$tmp/test"
++"$tmp/test"
+diff --git a/tools/macos/tests/mfx-temporal-recovery.sh b/tools/macos/tests/mfx-temporal-recovery.sh
+new file mode 100755
+index 0000000..922131d
+--- /dev/null
++++ b/tools/macos/tests/mfx-temporal-recovery.sh
+@@ -0,0 +1,34 @@
++#!/bin/sh
++# A fault from a buffer with the inline temporal scaler trips the fallback once.
++set -eu
++root=$(cd "$(dirname "$0")/../../.." && pwd)
++tmp=$(mktemp -d "${TMPDIR:-/tmp}/mfx-temporal-recovery.XXXXXX")
++trap 'rm -rf "$tmp"' EXIT
++
++cat > "$tmp/test.c" <<'C'
++#include <assert.h>
++#include <math.h>
++#include <stdlib.h>
++#include "mfx-temporal-recovery.h"
++
++int main(int argc, char **argv)
++{
++    assert(argc == 2);
++    assert(!mfx_inline_temporal_off());
++    assert(!mfx_inline_temporal_trip(0, 1, 3.0));
++    assert(!mfx_inline_temporal_trip(1, 0, 0.016));
++    assert(!mfx_inline_temporal_trip(1, 0, NAN));
++    assert(!mfx_inline_temporal_trip(1, 0, 60.0));
++    assert(!mfx_inline_temporal_off());
++    const int fault = atoi(argv[1]);
++    assert(mfx_inline_temporal_trip(1, fault, fault ? 0.0 : 2.0));
++    assert(mfx_inline_temporal_off());
++    assert(!mfx_inline_temporal_trip(1, 1, 3.0));
++    return 0;
++}
++C
++
++${CC:-cc} -std=c11 -O2 -Wall -Wextra -Werror -I"$root/tools/metal/bridge" "$tmp/test.c" -o "$tmp/check"
++"$tmp/check" 0
++"$tmp/check" 1
++echo "mfx-temporal-recovery: passed"
+diff --git a/tools/metal/bridge/mfx-temporal-clamp.h b/tools/metal/bridge/mfx-temporal-clamp.h
+new file mode 100644
+index 0000000..706b36d
+--- /dev/null
++++ b/tools/metal/bridge/mfx-temporal-clamp.h
+@@ -0,0 +1,14 @@
++// Keep finite nonnegative half-float colour before temporal upscaling.
++static NSString *const mfx_temporal_clamp_source =
++    @"#include <metal_stdlib>\n"
++    @"using namespace metal;\n"
++    @"kernel void clamp_color(texture2d<half, access::read> color [[texture(0)]],\n"
++    @"                        texture2d<half, access::write> dst [[texture(1)]],\n"
++    @"                        uint2 p [[thread_position_in_grid]]) {\n"
++    @"    if (p.x >= dst.get_width() || p.y >= dst.get_height()) return;\n"
++    @"    ushort4 bits = as_type<ushort4>(color.read(p));\n"
++    // In binary16, positive infinity follows every valid nonnegative value.
++    // Negative values and NaNs also compare at or above it as unsigned bits.
++    @"    bits.xyz = select(ushort3(0), bits.xyz, bits.xyz < ushort3(0x7c00));\n"
++    @"    dst.write(as_type<half4>(bits), p);\n"
++    @"}";
+diff --git a/tools/metal/bridge/mfx-temporal-recovery.h b/tools/metal/bridge/mfx-temporal-recovery.h
+new file mode 100644
+index 0000000..b4f2afa
+--- /dev/null
++++ b/tools/metal/bridge/mfx-temporal-recovery.h
+@@ -0,0 +1,17 @@
++// Recovery for the inline MetalFX temporal scaler. The older temporal queue
++// keeps its own history. Spatial scaling and frame interpolation are independent.
++#include <stdatomic.h>
++
++static _Atomic int mfx_inline_temporal_failed;
++
++static inline int mfx_inline_temporal_off(void)
++{
++    return atomic_load_explicit(&mfx_inline_temporal_failed, memory_order_relaxed);
++}
++
++// Feedback is asynchronous. Once tripped, keep the fallback for this process.
++static inline int mfx_inline_temporal_trip(int encoded, int error, double gpu_seconds)
++{
++    if (!encoded || (!error && !(gpu_seconds >= 2.0 && gpu_seconds < 60.0))) return 0;
++    return !atomic_exchange_explicit(&mfx_inline_temporal_failed, 1, memory_order_relaxed);
++}

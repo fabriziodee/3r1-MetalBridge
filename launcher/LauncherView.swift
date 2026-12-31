@@ -315,6 +315,22 @@ struct LauncherView: View {
                 if !launcher.everyLine.isEmpty {
                     Button(t("button.details")) { launcher.showDetails = true }
                 }
+                if launcher.settings.usesViceMac {
+                    Picker(t("benchmark.resolution"), selection: $launcher.settings.benchmarkOutput) {
+                        Text("720p").tag("1280x720")
+                        Text("1080p").tag("1920x1080")
+                        Text("1800p").tag("3200x1800")
+                    }
+                    .labelsHidden().fixedSize()
+                    .accessibilityLabel(t("benchmark.resolution"))
+                    .disabled(launcher.busy)
+                    Button(t("benchmark.run")) { launcher.runBenchmark() }
+                        .help(t("benchmark.help"))
+                        .disabled(launcher.busy || !launcher.settings.hasPaths)
+                }
+                if launcher.benchmarkResultURL != nil {
+                    Button(t("benchmark.result")) { launcher.showBenchmarkResult() }
+                }
                 Button(t("button.check")) { launcher.run(check: true) }
                     .disabled(launcher.busy || !launcher.settings.hasPaths)
                 Button { launcher.run(check: false) } label: {
@@ -442,6 +458,7 @@ struct LauncherView: View {
             Form {
                 vicePictureOptions
                 viceWorldOptions
+                vicePeripheralOptions
                 viceLaunchOptions
             }
             HStack {
@@ -463,7 +480,8 @@ struct LauncherView: View {
         Section(t("vice.picture")) {
             vicePicker("video.output", selection: $launcher.settings.viceMac.output,
                        choices: [("", t("vice.default")), ("1280x720", "720p"), ("1664x936", "936p"),
-                                 ("1920x1080", "1080p"), ("2560x1440", "1440p"), ("3840x2160", "4K")])
+                                 ("1920x1080", "1080p"), ("2560x1440", "1440p"), ("3200x1800", "1800p"),
+                                 ("3840x2160", "4K")])
             vicePicker("video.scale", selection: $launcher.settings.viceMac.scale,
                        choices: [("", t("vice.default"))] + ["44", "45", "50", "52", "58", "66"].map { ($0, "\($0)%") })
             vicePicker("vice.upscaler", selection: $launcher.settings.viceMac.upscaler,
@@ -498,6 +516,27 @@ struct LauncherView: View {
             Toggle(t("vice.counter"), isOn: $launcher.settings.viceMac.counter)
             Toggle(t("shaders.prepare"), isOn: $launcher.settings.viceMac.prewarm)
             Toggle(t("advanced.diagnostics"), isOn: $launcher.settings.viceMac.diagnostics)
+        }
+    }
+
+    private var vicePeripheralOptions: some View {
+        Section(t("peripherals.heading")) {
+            triState(t("peripherals.pads"), selection: $launcher.settings.peripherals.pads)
+            vicePicker("peripherals.xinputSlot", selection: $launcher.settings.peripherals.xinputSlot,
+                       choices: [("auto", t("option.auto"))] + ["1", "2", "3", "4"].map { ($0, $0) })
+            triState(t("peripherals.keys"), selection: $launcher.settings.peripherals.keys)
+            triState(t("peripherals.mouse"), selection: $launcher.settings.peripherals.mouse)
+            triState("DualSense", selection: $launcher.settings.peripherals.dualSense)
+            triState(t("peripherals.rumble"), selection: $launcher.settings.peripherals.rumble)
+            triState(t("peripherals.audio"), selection: $launcher.settings.peripherals.audio)
+            LabeledContent(t("peripherals.bindings")) {
+                if !launcher.settings.peripherals.controls.isEmpty {
+                    Text(URL(fileURLWithPath: launcher.settings.peripherals.controls).lastPathComponent)
+                        .lineLimit(1).truncationMode(.middle)
+                    Button(t("vice.reset")) { launcher.settings.peripherals.controls = "" }
+                }
+                Button(t("button.choose")) { launcher.chooseControls() }
+            }
         }
     }
 

@@ -1,8 +1,22 @@
 #!/bin/bash
 
+silicon_preset() {
+    local chip="$1" memory="$2"
+    if [[ "$memory" =~ ^[0-9]+$ && "$memory" -gt 0 && "$memory" -le 17179869184 ]]; then
+        printf '%s\n' silicon-base
+        return
+    fi
+    case "$chip" in
+        'Apple M'*' Ultra') printf '%s\n' silicon-ultra ;;
+        'Apple M'*' Max') printf '%s\n' silicon-max ;;
+        'Apple M'*' Pro') printf '%s\n' silicon-pro ;;
+        *) printf '%s\n' silicon-base ;;
+    esac
+}
+
 validate_vice_options() {
     local amount
-    case "$vice_output" in ""|1280x720|1664x936|1920x1080|2560x1440|3840x2160) ;; *) fail error.resolution 'Unsupported output resolution.' ;; esac
+    case "$vice_output" in ""|1280x720|1664x936|1920x1080|2560x1440|3200x1800|3840x2160) ;; *) fail error.resolution 'Unsupported output resolution.' ;; esac
     case "$vice_scale" in ""|44|45|50|52|58|66) ;; *) fail error.scale 'Unsupported internal resolution scale.' ;; esac
     case "$vice_upscaler" in auto|metalfx|fsr4) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
     case "$vice_fg" in auto|off|2|3) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
@@ -16,6 +30,15 @@ validate_vice_options() {
     for amount in "$vice_aim" "$vice_counter"; do
         case "$amount" in 0|1) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
     done
+    for amount in "$vice_pads" "$vice_keys" "$vice_mouse" "$dualsense" "$vice_rumble" "$vice_audio"; do
+        case "$amount" in auto|on|off) ;; *) fail error.input 'Unsupported control option.' ;; esac
+    done
+    case "$vice_xinput_slot" in auto|1|2|3|4) ;; *) fail error.input 'Invalid XInput slot.' ;; esac
+    if [[ -n "$vice_controls" ]]; then
+        [[ "$vice_controls" == /* && -f "$vice_controls" && -r "$vice_controls" &&
+            "$vice_controls" != *$'\n'* && "$vice_controls" != *$'\r'* && "$vice_controls" != *\\* ]] ||
+            fail error.controlsFile 'Choose a readable controls INI file.'
+    fi
 }
 
 vice_value() {
@@ -44,6 +67,13 @@ vice_override() {
     if [[ -n "$2" ]]; then vice_set "$1" "$2"; fi
 }
 
+vice_toggle() {
+    case "$2" in
+        on) vice_set "$1" 1 ;;
+        off) vice_set "$1" 0 ;;
+    esac
+}
+
 resolve_vice_profile() {
     local root=$1 entry name scale asset_dir fg drawable exact effective mode custom_scale custom_mode
     local config="$src/m1-max-quality.txt"
@@ -55,7 +85,34 @@ resolve_vice_profile() {
         vice_graphics+=("$entry")
     done < "$config"
 
-    case "$preset" in
+    profile=$preset
+    if [[ "$preset" == silicon-auto ]]; then
+        profile=$(silicon_preset "$(sysctl -n machdep.cpu.brand_string 2>/dev/null || true)" "$(sysctl -n hw.memsize 2>/dev/null || true)")
+    fi
+    case "$profile" in
+        silicon-base|silicon-pro|silicon-max|silicon-ultra)
+            vice_set WINMAC_OUTPUT 1920x1080
+            vice_set WINMAC_UPSCALER metalfx
+            vice_set WINMAC_METALFX_FG 0
+            vice_set WINMAC_METALFX_TEMPORAL_CLAMP 1
+            vice_set WINMAC_ONE_TIME_DRAWS 1
+            vice_set WINMAC_AMBIENT_SHADE 0
+            vice_set WINMAC_AMBIENT_FLOOR 0.65
+            vice_set WINMAC_AMBIENT_SKY 0.36,0.12,0.4
+            vice_set WINMAC_AMBIENT_REFLECT_FLOOR 0.20
+            case "$profile" in
+                silicon-base)
+                    vice_set WINMAC_UPSCALER_MODE 50%
+                    vice_set WINMAC_SET 16gb
+                    ;;
+                silicon-pro) vice_set WINMAC_UPSCALER_MODE 58% ;;
+                silicon-max)
+                    vice_set WINMAC_UPSCALER_MODE 58%
+                    vice_set WINMAC_METAL_TILE_KINDS m1-max
+                    ;;
+                silicon-ultra) vice_set WINMAC_UPSCALER_MODE 66% ;;
+            esac
+            ;;
         vicemac-standard)
             vice_set WINMAC_OUTPUT 1920x1080
             vice_set WINMAC_UPSCALER_MODE 50%
@@ -75,6 +132,16 @@ resolve_vice_profile() {
             if [[ "$preset" == m1-max-native ]]; then
                 vice_set WINMAC_METAL_ANISOTROPY 0
                 vice_set WINMAC_METALFX_FG 0
+                # Metal records the light pass in estimate mode.
+                vice_set WINMAC_AMBIENT estimate
+                vice_set WINMAC_AMBIENT_SHADE 0
+                vice_set WINMAC_AMBIENT_FLOOR 0.65
+                vice_set WINMAC_AMBIENT_SKY 0.36,0.12,0.4
+                vice_set WINMAC_AMBIENT_REFLECT_FLOOR 0.20
+                vice_set WINMAC_METALFX_TEMPORAL_CLAMP 1
+                vice_set WINMAC_ONE_TIME_DRAWS 1
+                vice_set WINMAC_METAL_TILE_KINDS m1-max
+                vice_set WINMAC_LIST_PRIORITY 1
             fi
             ;;
         m1-max-detail)
@@ -94,6 +161,14 @@ resolve_vice_profile() {
     vice_set WINMAC_AIM_TOGGLE "$vice_aim"
     vice_set WINMAC_METAL_FPS_OVERLAY "$vice_counter"
     vice_set WINMAC_SETTINGS_MENU 1
+    vice_toggle WINMAC_HOST_PADS "$vice_pads"
+    if [[ "$vice_xinput_slot" != auto ]]; then vice_set WINMAC_XINPUT_SLOT "$vice_xinput_slot"; fi
+    vice_toggle WINMAC_HOST_KEYS "$vice_keys"
+    vice_toggle WINMAC_MOUSE_PAD "$vice_mouse"
+    vice_toggle WINMAC_DUALSENSE "$dualsense"
+    vice_toggle WINMAC_PAD_RUMBLE "$vice_rumble"
+    vice_toggle WINMAC_AUDIO_FOLLOW_DEFAULT "$vice_audio"
+    if [[ -n "$vice_controls" ]]; then vice_set WINMAC_CONTROLS_FILE "Z:${vice_controls//\//\\}"; fi
     if [[ "$hdr" == on ]]; then vice_set WINMAC_HDR 1; fi
     if [[ "$prewarm" == 1 ]]; then vice_set WINMAC_PREWARM 1; fi
     if [[ "$variant" == diagnostics ]]; then
@@ -109,6 +184,11 @@ resolve_vice_profile() {
     output=$(vice_value WINMAC_OUTPUT)
     scale=$(vice_value WINMAC_UPSCALER_MODE)
     case "$output" in
+        3200x1800)
+            # The custom-size route keeps Series S but needs an explicit MetalFX selection.
+            vice_set WINMAC_PRESENT_MAX "$output"
+            vice_set WINMAC_UPSCALER metalfx
+            ;;
         2560x1440|3840x2160)
             vice_set WINMAC_CONSOLE series-x
             vice_set WINMAC_PRESENT_MAX "$output"
@@ -191,7 +271,6 @@ resolve_vice_profile() {
         }')
     else render=auto; fi
     if [[ ! "$output" =~ ^[0-9]+x[0-9]+$ ]]; then output=auto; fi
-    profile=$preset
 }
 
 show_vice_profile() {

@@ -4,7 +4,7 @@
 
 Launcher Metal nativo per Apple Silicon, con VIctory incluso.
 
-**[Scarica la 0.4.1 per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.4.1/3r1-MetalBridge-0.4.1-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.4.1) · [English](README.md)
+**[Scarica la 0.5.0 in anteprima per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.5.0/3r1-MetalBridge-0.5.0-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.5.0) · [English](README.md)
 
 macOS 27 o successivo · VIctory 0.6.0 · Interfaccia in sei lingue
 
@@ -22,7 +22,7 @@ macOS 27 o successivo · VIctory 0.6.0 · Interfaccia in sei lingue
 
 **Speed** è il preset predefinito. Scegli Balanced, Recommended, Quality o Custom per regolare prestazioni, risoluzione e scala di rendering. Il launcher segue la lingua di macOS e puoi cambiarla dal menu **Lingua**.
 
-Seleziona una copia di **ViceMac** già configurata per usare i preset M1 Max, le impostazioni grafiche avanzate e la lettura degli FPS in tempo reale. Consulta la [sezione ViceMac della guida](docs/macos-launcher.md#vicemac).
+Seleziona una copia di **ViceMac** già configurata per usare i profili automatici Apple Silicon, scegliere le periferiche e misurare gli FPS nativi con Rush Hour. Consulta la [guida al launcher](docs/macos-launcher.md#vicemac) e [le istruzioni per compilare il motore](engine/README.md).
 
 ## Preparazione degli shader
 

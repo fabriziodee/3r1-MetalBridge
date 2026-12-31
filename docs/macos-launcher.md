@@ -45,9 +45,27 @@ are installed. MetalFX temporal is the fallback. The other presets default to Me
 
 **Advanced settings** lets you change resolution through 4K, render scale, the upscaler, 2× or 3×
 frame generation, HDR, anisotropy, crowd, traffic, draw distance, mip levels, controls, shader
-preparation and diagnostics. 1440p and 4K select Series X. ViceMac keeps separate overrides for
+preparation and diagnostics. 1440p and 4K select Series X. The custom 1800p mode
+uses 3200 × 1800 with Series S. ViceMac keeps separate overrides for
 each preset. The default one-level mip drop uses ViceMac's BC3 protection for textures
 up to 1024 pixels on the longest side.
+
+**M1 Max Native FPS** uses the Metal ambient estimate to restore indirect light in
+shadowed areas. It enables the temporal colour clamp and waits for pipelines for
+draws that initialize material textures once. The smaller tile sizes in this
+preset apply on M1 Max at 720p and 1800p with 45% render scale.
+
+**Automatic Apple Silicon** chooses the Base, Pro, Max or Ultra profile using the Mac's chip and memory.
+Each profile is also selectable directly. All four start at 1080p SDR with frame generation off.
+Base uses the 16 GB memory set. Pro and Max render at 58 percent. Ultra renders at 66 percent.
+The Max preset can use the measured 1080p tile table on M1 Max.
+
+In **Advanced settings → Peripherals**, choose how the engine uses paired controllers, keyboard,
+mouse look, native DualSense, Wine vibration, and the Mac's current audio output. These choices
+are shared across graphics presets. Use **Wine controller slot** to make one of the four Wine
+controllers the primary gamepad when using the rebuilt engine. **Controls INI** selects a bindings file. The engine can write
+changes made through its controls menu to the selected file. Per-device pairing and the default audio
+device are managed in macOS.
 
 **Check** verifies the local engine files and reports the resolved render size, output, upscaler
 and frame-generation factor. During play the launcher reads ViceMac's timestamps to show
@@ -55,6 +73,22 @@ rendered and displayed FPS separately, the observed frame-generation factor and 
 percentile of rendered frame time. At 60 rendered FPS, one frame has about 16.7 ms.
 **Open logs** opens MetalBridge's session logs. **Open ViceMac** opens
 the checkout's own app for setup, controller bindings and other engine settings when it is present.
+
+### Rush Hour
+
+**Rush Hour** runs the signed 60-second city scene at the selected 720p, 1080p, or 1800p SDR
+output with MetalFX temporal and frame generation off. It uses the M1 Max Native FPS preset and that
+preset's advanced overrides, with the benchmark display mode and frame cap fixed
+for comparison. The runner applies the display choices to a private copy of the
+saved settings. It reports native FPS and GPU time and keeps the result under
+`~/Library/Application Support/3r1 MetalBridge/Benchmarks`.
+
+The patched engine writes `evidence.json` alongside a comparable, signed SDR run when it can
+confirm MetalFX dimensions and zero generated frames from the log. It includes measured FPS,
+GPU time, and general hardware details. Share that file when asking another tester to reproduce a result.
+
+The button needs a ViceMac checkout with the benchmark runner and the signed local
+scene `rush-short-v1.json` in `~/Library/Application Support/WinMac/Scenes`.
 
 ### All engine parameters
 

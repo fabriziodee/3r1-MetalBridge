@@ -4,7 +4,7 @@
 
 Native Metal launcher for Apple Silicon, with VIctory built in.
 
-**[Download 0.4.1 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.4.1/3r1-MetalBridge-0.4.1-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.4.1) · [Italiano](README.it.md)
+**[Download 0.5.0 preview for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.5.0/3r1-MetalBridge-0.5.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.5.0) · [Italiano](README.it.md)
 
 macOS 27 or later · VIctory 0.6.0 · Six interface languages
 
@@ -22,7 +22,9 @@ macOS 27 or later · VIctory 0.6.0 · Six interface languages
 
 **Speed** is the default. Choose Balanced, Recommended, Quality or Custom when you want to adjust performance, resolution or scaling. The launcher follows the macOS language by default and has a manual language selector.
 
-Select a prepared **ViceMac** checkout in the engine picker to use the M1 Max presets, advanced graphics settings and live frame-rate readings. See the [ViceMac section of the launcher guide](docs/macos-launcher.md#vicemac).
+Select a prepared **ViceMac** checkout in the engine picker to use automatic Apple Silicon profiles, peripheral settings, and the Rush Hour native-FPS benchmark. See the [launcher guide](docs/macos-launcher.md#vicemac) and [native engine build](engine/README.md).
+
+See the [1080p measurements and upstream review](docs/rush-hour-1080p.md) for the M1 Max results and verification scope.
 
 ## Shader preparation
 

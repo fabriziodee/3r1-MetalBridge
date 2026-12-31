@@ -9,6 +9,11 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
     case m1MaxDetail = "m1-max-detail"
     case m1MaxNative = "m1-max-native"
     case viceMacStandard = "vicemac-standard"
+    case siliconAuto = "silicon-auto"
+    case siliconBase = "silicon-base"
+    case siliconPro = "silicon-pro"
+    case siliconMax = "silicon-max"
+    case siliconUltra = "silicon-ultra"
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -24,14 +29,21 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
         case .m1MaxDetail: "viewfinder"
         case .m1MaxNative: "speedometer"
         case .viceMacStandard: "dial.medium"
+        case .siliconAuto: "wand.and.stars"
+        case .siliconBase, .siliconPro, .siliconMax, .siliconUltra: "cpu"
         }
     }
     var subtitleKey: String { "preset.\(rawValue).description" }
-    var isViceMac: Bool { [.m1MaxQuality, .m1MaxPerformance, .m1MaxDetail, .m1MaxNative, .viceMacStandard].contains(self) }
+    var isViceMac: Bool {
+        switch self {
+        case .speed, .balanced, .recommended, .quality, .custom: false
+        default: true
+        }
+    }
 }
 
 struct ViceMacOptions: Codable {
-    var preset: Preset = .m1MaxQuality
+    var preset: Preset = .siliconAuto
     var output = ""
     var scale = ""
     var upscaler = "auto"
@@ -59,6 +71,23 @@ struct ViceMacOptions: Codable {
     }
 }
 
+struct PeripheralOptions: Codable {
+    var pads = "auto"
+    var xinputSlot = "auto"
+    var keys = "auto"
+    var mouse = "auto"
+    var dualSense = "auto"
+    var rumble = "auto"
+    var audio = "auto"
+    var controls = ""
+
+    var arguments: [String] {
+        ["--vice-pads", pads, "--vice-xinput-slot", xinputSlot, "--vice-keys", keys, "--vice-mouse", mouse,
+         "--dualsense", dualSense, "--vice-rumble", rumble, "--vice-audio", audio,
+         "--vice-controls", controls]
+    }
+}
+
 struct Settings: Codable {
     var preset: Preset = .speed
     var engine = ""
@@ -78,10 +107,22 @@ struct Settings: Codable {
     private var viceMacProfiles: [Preset: ViceMacOptions]?
     private var viceMacOverrides: [Preset: [String: String]]?
     private var victoryOverrides: [String: String]?
+    private var peripheralOptions: PeripheralOptions?
+    private var selectedBenchmarkOutput: String?
+
+    var peripherals: PeripheralOptions {
+        get { peripheralOptions ?? PeripheralOptions() }
+        set { peripheralOptions = newValue }
+    }
+
+    var benchmarkOutput: String {
+        get { selectedBenchmarkOutput ?? "1920x1080" }
+        set { selectedBenchmarkOutput = newValue }
+    }
 
     var viceMac: ViceMacOptions {
         get {
-            let choice = pickedViceMacPreset ?? viceMacOptions?.preset ?? .m1MaxQuality
+            let choice = pickedViceMacPreset ?? viceMacOptions?.preset ?? .siliconAuto
             if let options = viceMacProfiles?[choice] { return options }
             if let old = viceMacOptions, old.preset == choice { return old }
             var options = ViceMacOptions()
@@ -126,6 +167,8 @@ struct Settings: Codable {
         }
     }
 
+    var benchmarkOverrides: [String: String] { viceMacOverrides?[.m1MaxNative] ?? [:] }
+
     var activePreset: Preset { usesViceMac ? viceMac.preset : (preset.isViceMac ? .speed : preset) }
     var availablePresets: [Preset] {
         Preset.allCases.filter { $0.isViceMac == usesViceMac }
@@ -136,7 +179,7 @@ struct Settings: Codable {
     }
 
     var arguments: [String] {
-        if usesViceMac { return [engine, game, "controller"] + viceMac.arguments }
+        if usesViceMac { return [engine, game, "controller"] + viceMac.arguments + peripherals.arguments }
         let wantsHDR = hdr == "on" || (hdr == "auto" && activePreset == .recommended)
         let display = NSScreen.screens.first
         let capableDisplay = (display?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) >= 2.5
@@ -181,6 +224,7 @@ final class Launcher: ObservableObject {
     @Published private(set) var status = LocalizedMessage("status.selectPaths")
     @Published private(set) var shaderPreparation: ShaderPreparation?
     @Published private(set) var viceMacLog: URL?
+    @Published private(set) var benchmarkResultURL: URL?
     @Published private(set) var failure = false
     @Published private(set) var busy = false
     @Published private(set) var canSkipShaders = false
@@ -190,12 +234,13 @@ final class Launcher: ObservableObject {
     private var previewRevision = 0
 
     private enum Operation {
-        case check, play, setup(BundledEngine)
+        case check, play, benchmark, setup(BundledEngine)
 
         var initialStatus: String {
             switch self {
             case .check: "status.checking"
             case .play: "status.preparing"
+            case .benchmark: "benchmark.preparing"
             case .setup: "engine.checking"
             }
         }
@@ -312,12 +357,31 @@ final class Launcher: ObservableObject {
     private var script: URL? { Bundle.main.url(forResource: "metalbridge", withExtension: "sh") }
 
     func run(check: Bool) {
+        run(check ? .check : .play, arguments: [check ? "check" : "play"] + settings.arguments,
+            switches: settings.engineOverrides, canSkip: !check && settings.prewarm && !settings.usesViceMac)
+    }
+
+    func runBenchmark() {
+        guard settings.usesViceMac else { return }
+        run(.benchmark, arguments: ["benchmark", settings.engine, settings.game, "controller",
+                                     "--benchmark-output", settings.benchmarkOutput],
+            switches: settings.benchmarkOverrides, canSkip: false)
+    }
+
+    func chooseControls() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = [UTType(filenameExtension: "ini") ?? .plainText]
+        if panel.runModal() == .OK, let url = panel.url {
+            settings.peripherals.controls = url.path
+        }
+    }
+
+    private func run(_ operation: Operation, arguments: [String], switches: [String: String], canSkip: Bool) {
         guard !busy, settings.hasPaths else { return }
         guard let script else { showError(LocalizedMessage("error.scriptMissing")); return }
-        var args = [check ? "check" : "play"] + settings.arguments
+        var args = arguments
         var workspace: URL?
-        let canSkip = !check && settings.prewarm && !settings.usesViceMac
-        let switches = settings.engineOverrides
         if canSkip || !switches.isEmpty {
             do {
                 let temporary = try EngineSwitches.workspace()
@@ -337,7 +401,7 @@ final class Launcher: ObservableObject {
                 return
             }
         }
-        start(script, arguments: args, operation: check ? .check : .play, workspace: workspace)
+        start(script, arguments: args, operation: operation, workspace: workspace)
     }
 
     private func start(_ script: URL, arguments: [String], operation: Operation, workspace: URL?) {
@@ -364,6 +428,7 @@ final class Launcher: ObservableObject {
         shaderLogURL = nil
         canSkipShaders = false
         everyLine = ""
+        if case .benchmark = operation { benchmarkResultURL = nil }
         status = LocalizedMessage(operation.initialStatus)
 
         let temporary = workspace
@@ -378,7 +443,8 @@ final class Launcher: ObservableObject {
                     let lines = String(decoding: pending[...newline], as: UTF8.self).split(whereSeparator: \.isNewline)
                     pending.removeSubrange(...newline)
                     for line in lines where line.hasPrefix("METALBRIDGE_STATUS\t") ||
-                        line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") || line.hasPrefix("STEP ") {
+                        line.hasPrefix("forjavi-play: ") || line.hasPrefix("ForjaVI ") || line.hasPrefix("STEP ") ||
+                        line.hasPrefix("PHASE ") || line.hasPrefix("PROGRESS ") {
                         let update = String(line)
                         DispatchQueue.main.async { [weak self] in self?.updateStatus(update) }
                     }
@@ -393,7 +459,14 @@ final class Launcher: ObservableObject {
     }
 
     private func updateStatus(_ line: String) {
-        if line.hasPrefix("STEP ") {
+        if line == "PHASE loading" {
+            status = LocalizedMessage("benchmark.loading")
+        } else if line.hasPrefix("PROGRESS ") {
+            let fields = line.split(separator: " ")
+            if fields.count == 3, let elapsed = Int(fields[1]), let total = Int(fields[2]), (0...max(0, total)).contains(elapsed) {
+                status = LocalizedMessage("benchmark.progress", String(elapsed), String(total))
+            }
+        } else if line.hasPrefix("STEP ") {
             switch line.split(separator: " ").dropFirst().first {
             case "1", "2": status = LocalizedMessage("engine.checking")
             case "3": status = LocalizedMessage("engine.unpacking")
@@ -454,6 +527,7 @@ final class Launcher: ObservableObject {
             switch operation {
             case .check: status = LocalizedMessage("status.checked")
             case .play: status = LocalizedMessage("status.finished")
+            case .benchmark: readBenchmarkResult(lines)
             case .setup(let bundled): selectPreparedEngine(bundled)
             }
         } else {
@@ -471,6 +545,37 @@ final class Launcher: ObservableObject {
             }
             showError(message ?? LocalizedMessage("error.launchFailed", String(code)))
         }
+    }
+
+    private func readBenchmarkResult(_ lines: [String]) {
+        let prefix = "Result saved: "
+        let directory = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/3r1 MetalBridge/Benchmarks").resolvingSymlinksInPath()
+        guard let line = lines.last(where: { $0.hasPrefix(prefix) }) else {
+            showError(LocalizedMessage("error.benchmarkFailed"))
+            return
+        }
+        let url = URL(fileURLWithPath: String(line.dropFirst(prefix.count))).resolvingSymlinksInPath()
+        guard url.path.hasPrefix(directory.path + "/"), url.lastPathComponent == "result.json",
+              let data = try? Data(contentsOf: url),
+              let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              report["valid"] as? Bool == true, let fps = report["fps"] as? Double, fps.isFinite, fps > 0 else {
+            showError(LocalizedMessage("error.benchmarkFailed"))
+            return
+        }
+        benchmarkResultURL = url
+        let fpsText = String(format: "%.2f", locale: Locale(identifier: language), fps)
+        if report["comparable"] as? Bool != true {
+            status = LocalizedMessage("benchmark.disturbed", fpsText)
+        } else if let windows = report["windows"] as? [String: Any], let gpu = windows["gpu_ms_mean"] as? Double, gpu.isFinite {
+            status = LocalizedMessage("benchmark.score", fpsText, String(format: "%.1f", locale: Locale(identifier: language), gpu))
+        } else {
+            status = LocalizedMessage("benchmark.fps", fpsText)
+        }
+    }
+
+    func showBenchmarkResult() {
+        if let url = benchmarkResultURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
 
     func openFolder(logs: Bool) {
