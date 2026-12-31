@@ -45,7 +45,7 @@ vice_override() {
 }
 
 resolve_vice_profile() {
-    local root=$1 entry scale asset_dir fg drawable
+    local root=$1 entry name scale asset_dir fg drawable exact effective mode custom_scale custom_mode
     local config="$src/m1-max-quality.txt"
     [[ -r "$config" ]] || fail error.scriptMissing 'The included ViceMac preset is missing.'
     vice_graphics=()
@@ -63,7 +63,7 @@ resolve_vice_profile() {
             vice_set WINMAC_CROWD_DENSITY 0.60
             vice_set WINMAC_TRAFFIC_DENSITY 0.60
             ;;
-        m1-max-performance)
+        m1-max-performance|m1-max-native)
             vice_set WINMAC_UPSCALER_MODE 45%
             vice_set WINMAC_GRAPHICS_PRESET ultralow
             vice_set WINMAC_AMBIENT 1
@@ -72,6 +72,10 @@ resolve_vice_profile() {
             vice_set WINMAC_CROWD_DENSITY 0.20
             vice_set WINMAC_TRAFFIC_DENSITY 0.20
             vice_set WINMAC_DRAW_SCALE 0.20
+            if [[ "$preset" == m1-max-native ]]; then
+                vice_set WINMAC_METAL_ANISOTROPY 0
+                vice_set WINMAC_METALFX_FG 0
+            fi
             ;;
         m1-max-detail)
             vice_set WINMAC_OUTPUT 1664x936
@@ -97,10 +101,13 @@ resolve_vice_profile() {
         vice_set WINMAC_METAL_CPU_TIMES 1
     fi
 
+    for entry in "${overrides[@]+"${overrides[@]}"}"; do
+        case "$entry" in
+            WINMAC_OUTPUT=*|WINMAC_UPSCALER_MODE=*) vice_set "${entry%%=*}" "${entry#*=}" ;;
+        esac
+    done
     output=$(vice_value WINMAC_OUTPUT)
     scale=$(vice_value WINMAC_UPSCALER_MODE)
-    [[ "$output" =~ ^[0-9]+x[0-9]+$ && "$scale" =~ ^[0-9]+%$ ]] ||
-        fail error.scriptMissing 'The included ViceMac preset is invalid.'
     case "$output" in
         2560x1440|3840x2160)
             vice_set WINMAC_CONSOLE series-x
@@ -111,7 +118,6 @@ resolve_vice_profile() {
     if [[ "$output" == 1280x720 && "$vice_drawable" != output ]]; then drawable=1272x686; fi
     vice_set WINMAC_METAL_DRAWABLE "$drawable"
 
-    effective_upscaler=metalfx
     if [[ "$output" == 1920x1080 &&
           ( "$vice_upscaler" == fsr4 || ( "$vice_upscaler" == auto && "$preset" == vicemac-standard ) ) ]]; then
         asset_dir=$(cat "$root/target/metal-fsr4/fsr4-root" 2>/dev/null || true)
@@ -120,24 +126,62 @@ resolve_vice_profile() {
               -s "$root/target/metal-fsr4/x86_64-unix/winmac_metal.so" ]]; then
             vice_set WINMAC_FSR4 1
             vice_set WINMAC_FSR4_MODE lite-rg
-            effective_upscaler=fsr4-lite-rg
         fi
     fi
 
     fg=$(vice_value WINMAC_METALFX_FG_FACTOR)
+    if [[ "$(vice_value WINMAC_METALFX_FG)" == 0 ]]; then fg=off; fi
     if [[ "$vice_fg" != auto ]]; then fg=$vice_fg; fi
     if [[ "$fg" == off ]]; then
         vice_set WINMAC_METALFX_FG 0
         vice_set WINMAC_FRAME_RATE 60
     else
+        vice_set WINMAC_METALFX_FG 1
         vice_set WINMAC_METALFX_FG_FACTOR "$fg"
     fi
-    effective_fg=$fg
 
-    if [[ "$output" == 3840x2160 && "$scale" == 50% ]]; then
+    for entry in "${overrides[@]+"${overrides[@]}"}"; do
+        name=${entry%%=*}
+        vice_set "$name" "${entry#*=}"
+    done
+    exact=$(vice_value WINMAC_RENDER_SIZE || true)
+    custom_scale=$(vice_value WINMAC_RENDER_SCALE || true)
+    custom_mode=$(engine_value WINMAC_UPSCALER_MODE "${overrides[@]+"${overrides[@]}"}")
+    if [[ -z "$custom_mode" && ( -n "$exact" || -n "$custom_scale" ) ]]; then
+        # A preset percentage installs a different sizing hook and masks raw scale.
+        vice_set WINMAC_UPSCALER_MODE quality
+        scale=quality
+    fi
+    effective_fg=off
+    if [[ "$(vice_value WINMAC_METALFX_FG)" != 0 ]]; then
+        effective_fg=$(vice_value WINMAC_METALFX_FG_FACTOR)
+    fi
+    case "$(vice_value WINMAC_FSR4)" in
+        1|412)
+            mode=$(vice_value WINMAC_FSR4_MODE || true)
+            effective_upscaler="fsr4-${mode:-lite}"
+            ;;
+        *)
+            effective=$(vice_value WINMAC_FIDELITYFX_METALFX)
+            case "$effective" in
+                temporal) effective_upscaler=metalfx ;;
+                spatial|bilinear) effective_upscaler=$effective ;;
+                *) effective_upscaler=game ;;
+            esac
+            ;;
+    esac
+
+    if [[ "$exact" =~ ^[0-9]+x[0-9]+$ ]]; then
+        render=$exact
+    elif [[ "$custom_scale" =~ ^[0-9]+([.][0-9]+)?$ && "$output" =~ ^[0-9]+x[0-9]+$ ]]; then
+        render=$(awk -v size="$output" -v scale="$custom_scale" 'BEGIN {
+            split(size, side, "x")
+            printf "%dx%d", int(side[1] * scale / 16 + 0.5) * 16, int(side[2] * scale / 16 + 0.5) * 16
+        }')
+    elif [[ "$output" == 3840x2160 && "$scale" == 50% ]]; then
         # This combination used the engine's stock 1920 × 1080 render grid on the M1 Max.
         render=1920x1080
-    else
+    elif [[ "$output" =~ ^[0-9]+x[0-9]+$ && "$scale" =~ ^[0-9]+%$ ]]; then
         render=$(awk -v size="$output" -v scale="$scale" 'BEGIN {
             split(size, side, "x"); sub(/%$/, "", scale)
             width = int((side[1] * scale + 800) / 1600) * 16
@@ -145,7 +189,8 @@ resolve_vice_profile() {
             if (height % 64 == 0) height += side[2] * scale >= height * 100 ? 16 : -16
             printf "%dx%d", width, height
         }')
-    fi
+    else render=auto; fi
+    if [[ ! "$output" =~ ^[0-9]+x[0-9]+$ ]]; then output=auto; fi
     profile=$preset
 }
 

@@ -153,3 +153,20 @@
 "vice.aim" = "Toggle aim";
 "vice.counter" = "Frame counter";
 "vice.telemetry" = "%@ rendered FPS · %@ displayed FPS · FG %@";
+
+"preset.m1-max-native.name" = "M1 Max Native FPS";
+"preset.m1-max-native.description" = "720p · frame generation off · 60 FPS target";
+"expert.title" = "All engine parameters";
+"expert.search" = "Search parameters";
+"expert.modified" = "Overrides only";
+"expert.priority" = "Overrides apply after presets and basic settings.";
+"expert.effective" = "Settings passed to the engine";
+"expert.name" = "Parameter name";
+"expert.current" = "Passed value";
+"expert.value" = "Value";
+"expert.values" = "Values";
+"expert.apply" = "Apply";
+"expert.remove" = "Remove override";
+"error.switchName" = "Unsupported engine parameter name.";
+"error.switchesFile" = "The advanced settings file is invalid or unreadable.";
+"vice.frameBudget" = "Rendered frame time P95 %@ ms · 60 FPS budget %@ ms";

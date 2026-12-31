@@ -34,23 +34,54 @@ engine, Metal bridge and Wine prefix through ViceMac’s launch script.
 | M1 Max Performance | 1280 × 720 | 45% | 3× |
 | M1 Max Detail | 1664 × 936 | 44% | 3× |
 | ViceMac Standard | 1920 × 1080 | 50% | 2× |
+| M1 Max Native FPS | 1280 × 720 | 45% | Off |
 
-The two 720p profiles use a 1272 × 686 Metal drawable. All four default to SDR and use 8×
-anisotropic filtering. Performance reduces distant detail, crowd and traffic. Standard uses
+The 720p profiles use a 1272 × 686 Metal drawable and default to SDR.
+Quality, Performance, Detail and Standard use 8× anisotropy. Performance and Native FPS reduce
+distant detail, crowd and traffic. Native FPS disables the anisotropy override and sets a 60 FPS
+cap for measuring real frames. Standard uses
 60% crowd and traffic, 50% draw distance, and FSR 4 Lite-RG when the 1080p bridge and runtime
 are installed. MetalFX temporal is the fallback. The other presets default to MetalFX temporal.
 
 **Advanced settings** lets you change resolution through 4K, render scale, the upscaler, 2× or 3×
 frame generation, HDR, anisotropy, crowd, traffic, draw distance, mip levels, controls, shader
-preparation and diagnostics. 1440p and 4K select Series X. These overrides are saved separately
-from VIctory settings. The default one-level mip drop uses ViceMac's BC3 protection for textures
+preparation and diagnostics. 1440p and 4K select Series X. ViceMac keeps separate overrides for
+each preset. The default one-level mip drop uses ViceMac's BC3 protection for textures
 up to 1024 pixels on the longest side.
 
 **Check** verifies the local engine files and reports the resolved render size, output, upscaler
-and frame-generation factor. During play the launcher reads ViceMac's presentation timestamps to
-show rendered and displayed FPS separately, along with the observed frame-generation factor.
+and frame-generation factor. During play the launcher reads ViceMac's timestamps to show
+rendered and displayed FPS separately, the observed frame-generation factor and the 95th
+percentile of rendered frame time. At 60 rendered FPS, one frame has about 16.7 ms.
 **Open logs** opens MetalBridge's session logs. **Open ViceMac** opens
 the checkout's own app for setup, controller bindings and other engine settings when it is present.
+
+### All engine parameters
+
+The editor reads the switch catalogue from the chosen WinMac or ViceMac checkout, including choices,
+defaults and hardware notes supplied by that revision. For VIctory it discovers settings named in
+the installed launch scripts and profiles. You can also enter a supported parameter by name.
+An override takes priority over preset and basic settings. Expand **Settings passed to the engine**
+to see the resolved launch values. The session log records the settings the engine actually uses.
+
+The command-line driver accepts a local `--switches-file` with one `NAME=value` assignment per line.
+`inspect` shows the resolved launch values without starting the game. With ViceMac, an explicit
+render size or scale selects the corresponding sizing path when the render mode has no explicit
+override of its own.
+
+### Upstream review, 2026-12-31
+
+ViceMac added its detailed F9 HUD, F10 shadow controls and a native launcher. Its frame-generation
+changes address presentation and stability. The local catalogue follows the options shipped with
+the selected engine revision. [ViceMac HUD and launch controls](https://github.com/Dhwaj1108/ViceMac/commit/f46a775a68020db95c5f118d24cfdb6c7fc3961a)
+
+WinMac improved small-grid frame generation and grouped several processor optimizations. The
+processor switches are already in the local ViceMac launcher. Upstream measured that set on Apple
+family 10. [Small-grid frame generation](https://github.com/sahib453/WinMac/commit/0595929e75d69689f4baafc5491d4484f4453dbf) · [CPU and GPU defaults](https://github.com/sahib453/WinMac/commit/cb1d16833700304fb9a03c4a348c5788feebea2b)
+
+HybridMac reported lower MetalFX processing time on M2 and corrected a power-line rendering path
+that stopped M1 Max and M2 Max sessions. Silica corrected flickering shadow tiles. These are
+engine-specific candidates for a controlled comparison. [HybridMac M2 timings](https://github.com/TheHandsomeShr3k/HybridMac/commit/d4567302fe4ed54f6567b860f7ce4ab997e5745f) · [HybridMac M1/M2 fix](https://github.com/TheHandsomeShr3k/HybridMac/commit/4555fcfef3992124e843dbd5698830d70936bbbb) · [Silica shadow fix](https://github.com/Silica01/Silica/commit/51d33202e850ec0da2856b9562b6a4a5ed4bedcc)
 
 ### VIctory
 

@@ -97,6 +97,7 @@ vice_command() {
 expected=$(printf '1280x720\t640x368\tm1-max-quality\tmetalfx\t3')
 [[ "$(vice_command describe)" == "$expected" && "$(vice_command check)" == "$expected" ]]
 [[ "$(vice_command describe --preset m1-max-performance)" == "$(printf '1280x720\t576x336\tm1-max-performance\tmetalfx\t3')" ]]
+[[ "$(vice_command describe --preset m1-max-native)" == "$(printf '1280x720\t576x336\tm1-max-native\tmetalfx\toff')" ]]
 [[ "$(vice_command describe --preset m1-max-detail)" == "$(printf '1664x936\t736x416\tm1-max-detail\tmetalfx\t3')" ]]
 [[ "$(vice_command describe --preset vicemac-standard)" == "$(printf '1920x1080\t960x544\tvicemac-standard\tmetalfx\t2')" ]]
 [[ ! -e "$root/vice-launch-options" ]]
@@ -131,6 +132,26 @@ for assignment in WINMAC_OUTPUT=3840x2160 WINMAC_CONSOLE=series-x WINMAC_METAL_D
     WINMAC_METAL_FPS_OVERLAY=0 WINMAC_FSR4=0; do
     has_vice "$assignment"
 done
+vice_command play --preset m1-max-native
+has_vice WINMAC_METALFX_FG=0
+has_vice WINMAC_FRAME_RATE=60
+
+switches="$root/engine-switches"
+printf '%s\n' 'WINMAC_METALFX_FG=0' 'WINMAC_RENDER_SCALE=0.36' 'WINMAC_TEST=with spaces=a=b' > "$switches"
+preview=$(vice_command inspect --switches-file "$switches")
+grep -qFx "$(printf '1280x720\t464x256\tm1-max-quality\tmetalfx\toff')" <<< "$preview"
+grep -qFx 'WINMAC_UPSCALER_MODE=quality' <<< "$preview"
+grep -qFx 'WINMAC_TEST=with spaces=a=b' <<< "$preview"
+vice_command play --switches-file "$switches"
+has_vice WINMAC_RENDER_SCALE=0.36
+has_vice 'WINMAC_TEST=with spaces=a=b'
+! vice_command check --switches-file "$root/missing" || fail 'ViceMac accepted a missing settings file.'
+
+printf '%s\n' 'VICTORY_OUTPUT=1280x720' 'VICTORY_FFX_SCALE=0.5' > "$switches"
+preview=$(bash "$driver" inspect "$root" "$game" controller --switches-file "$switches")
+grep -qFx "$(printf '1280x720\t640x360\tzverdvd_eco')" <<< "$preview"
+grep -qFx 'VICTORY_FFX_SCALE=0.5' <<< "$preview"
+! vice_command check --switches-file "$switches" || fail 'ViceMac accepted a VIctory parameter.'
 ! vice_command check --vice-crowd '2' || fail 'ViceMac accepted an invalid world setting.'
 ! vice_command check --vice-scale '75' || fail 'ViceMac accepted an unsupported render percentage.'
 printf '%s\n' 'ViceMac presets, FSR fallback, overrides, and isolated launch passed.'

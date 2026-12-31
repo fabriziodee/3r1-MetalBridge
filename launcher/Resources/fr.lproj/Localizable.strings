@@ -153,3 +153,20 @@
 "vice.aim" = "Basculer la visée";
 "vice.counter" = "Compteur d’images";
 "vice.telemetry" = "%@ FPS calculés · %@ FPS affichés · FG %@";
+
+"preset.m1-max-native.name" = "M1 Max FPS natifs";
+"preset.m1-max-native.description" = "720p · génération désactivée · objectif 60 FPS";
+"expert.title" = "Tous les paramètres du moteur";
+"expert.search" = "Rechercher des paramètres";
+"expert.modified" = "Modifications uniquement";
+"expert.priority" = "Les modifications priment sur le profil et les réglages de base.";
+"expert.effective" = "Valeurs transmises au moteur";
+"expert.name" = "Nom du paramètre";
+"expert.current" = "Valeur transmise";
+"expert.value" = "Valeur";
+"expert.values" = "Valeurs";
+"expert.apply" = "Appliquer";
+"expert.remove" = "Retirer la modification";
+"error.switchName" = "Nom de paramètre moteur non pris en charge.";
+"error.switchesFile" = "Le fichier des réglages avancés est invalide ou illisible.";
+"vice.frameBudget" = "Temps de rendu P95 %@ ms · budget pour 60 FPS %@ ms";

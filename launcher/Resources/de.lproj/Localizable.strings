@@ -153,3 +153,20 @@
 "vice.aim" = "Zielen umschalten";
 "vice.counter" = "Bildratenanzeige";
 "vice.telemetry" = "%@ gerenderte FPS · %@ angezeigte FPS · FG %@";
+
+"preset.m1-max-native.name" = "M1 Max Native FPS";
+"preset.m1-max-native.description" = "720p · ohne Frame-Generierung · Ziel 60 FPS";
+"expert.title" = "Alle Engine-Parameter";
+"expert.search" = "Parameter suchen";
+"expert.modified" = "Nur Überschreibungen";
+"expert.priority" = "Überschreibungen greifen nach Profil und Grundeinstellungen.";
+"expert.effective" = "An die Engine übergebene Werte";
+"expert.name" = "Parametername";
+"expert.current" = "Übergebener Wert";
+"expert.value" = "Wert";
+"expert.values" = "Werte";
+"expert.apply" = "Anwenden";
+"expert.remove" = "Überschreibung entfernen";
+"error.switchName" = "Nicht unterstützter Engine-Parametername.";
+"error.switchesFile" = "Die Datei für erweiterte Einstellungen ist ungültig oder nicht lesbar.";
+"vice.frameBudget" = "Renderzeit P95 %@ ms · Zeitrahmen für 60 FPS %@ ms";

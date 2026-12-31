@@ -7,6 +7,7 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
     case m1MaxQuality = "m1-max-quality"
     case m1MaxPerformance = "m1-max-performance"
     case m1MaxDetail = "m1-max-detail"
+    case m1MaxNative = "m1-max-native"
     case viceMacStandard = "vicemac-standard"
 
     var id: String { rawValue }
@@ -21,11 +22,12 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
         case .m1MaxQuality: "cpu"
         case .m1MaxPerformance: "bolt"
         case .m1MaxDetail: "viewfinder"
+        case .m1MaxNative: "speedometer"
         case .viceMacStandard: "dial.medium"
         }
     }
     var subtitleKey: String { "preset.\(rawValue).description" }
-    var isViceMac: Bool { [.m1MaxQuality, .m1MaxPerformance, .m1MaxDetail, .viceMacStandard].contains(self) }
+    var isViceMac: Bool { [.m1MaxQuality, .m1MaxPerformance, .m1MaxDetail, .m1MaxNative, .viceMacStandard].contains(self) }
 }
 
 struct ViceMacOptions: Codable {
@@ -72,10 +74,26 @@ struct Settings: Codable {
     var prewarm = false
     var jobs = ""
     private var viceMacOptions: ViceMacOptions?
+    private var pickedViceMacPreset: Preset?
+    private var viceMacProfiles: [Preset: ViceMacOptions]?
+    private var viceMacOverrides: [Preset: [String: String]]?
+    private var victoryOverrides: [String: String]?
 
     var viceMac: ViceMacOptions {
-        get { viceMacOptions ?? ViceMacOptions() }
-        set { viceMacOptions = newValue }
+        get {
+            let choice = pickedViceMacPreset ?? viceMacOptions?.preset ?? .m1MaxQuality
+            if let options = viceMacProfiles?[choice] { return options }
+            if let old = viceMacOptions, old.preset == choice { return old }
+            var options = ViceMacOptions()
+            options.preset = choice
+            return options
+        }
+        set {
+            pickedViceMacPreset = newValue.preset
+            var profiles = viceMacProfiles ?? [:]
+            profiles[newValue.preset] = newValue
+            viceMacProfiles = profiles
+        }
     }
 
     init() {
@@ -97,13 +115,24 @@ struct Settings: Codable {
         !engine.isEmpty && FileManager.default.isExecutableFile(atPath: engine + "/tools/macos/repro-native.sh")
     }
 
+    var engineOverrides: [String: String] {
+        get { (usesViceMac ? viceMacOverrides?[activePreset] : victoryOverrides) ?? [:] }
+        set {
+            if usesViceMac {
+                var profiles = viceMacOverrides ?? [:]
+                profiles[activePreset] = newValue
+                viceMacOverrides = profiles
+            } else { victoryOverrides = newValue }
+        }
+    }
+
     var activePreset: Preset { usesViceMac ? viceMac.preset : (preset.isViceMac ? .speed : preset) }
     var availablePresets: [Preset] {
         Preset.allCases.filter { $0.isViceMac == usesViceMac }
     }
 
     mutating func selectPreset(_ preset: Preset) {
-        if usesViceMac { viceMac.preset = preset } else { self.preset = preset }
+        if usesViceMac { pickedViceMacPreset = preset } else { self.preset = preset }
     }
 
     var arguments: [String] {
@@ -144,8 +173,10 @@ final class Launcher: ObservableObject {
     }
     var language: String { LanguageCatalog.resolve(preferredLanguage) }
     @Published var showAdvanced = false
+    @Published var showEngineSwitches = false
     @Published var showDetails = false
     @Published private(set) var profile: ProfilePreview?
+    @Published private(set) var resolvedLaunch: [String: String] = [:]
     @Published private(set) var everyLine = ""
     @Published private(set) var status = LocalizedMessage("status.selectPaths")
     @Published private(set) var shaderPreparation: ShaderPreparation?
@@ -225,10 +256,16 @@ final class Launcher: ObservableObject {
     }
 
     func refreshProfile() {
-        guard let script, !settings.engine.isEmpty else { profile = nil; return }
         previewRevision += 1
+        guard let script, !settings.engine.isEmpty else {
+            profile = nil
+            resolvedLaunch = [:]
+            return
+        }
         let revision = previewRevision
-        let args = ["describe"] + settings.arguments
+        let args = ["inspect"] + settings.arguments
+        let switches = settings.engineOverrides
+        let viceMac = settings.usesViceMac
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let task = Process()
             let output = Pipe()
@@ -236,21 +273,38 @@ final class Launcher: ObservableObject {
             task.arguments = [script.path] + args
             task.standardOutput = output
             task.standardError = FileHandle.nullDevice
+            var workspace: URL?
+            defer { if let workspace { try? FileManager.default.removeItem(at: workspace) } }
             var result: ProfilePreview?
-            if (try? task.run()) != nil {
+            var resolved: [String: String] = [:]
+            do {
+                if !switches.isEmpty {
+                    let folder = try EngineSwitches.workspace()
+                    workspace = folder
+                    let file = try EngineSwitches.write(switches, to: folder, viceMac: viceMac)
+                    task.arguments? += ["--switches-file", file.path]
+                }
+                try task.run()
                 let data = output.fileHandleForReading.readDataToEndOfFile()
                 task.waitUntilExit()
-                let columns = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines).split(separator: "\t")
+                let lines = String(decoding: data, as: UTF8.self).split(separator: "\n")
+                let columns = lines.first?.split(separator: "\t") ?? []
                 if task.terminationStatus == 0, [3, 5].contains(columns.count) {
                     result = ProfilePreview(output: String(columns[0]), render: String(columns[1]),
                                             upscaler: columns.count == 5 ? String(columns[3]) : nil,
                                             frameGeneration: columns.count == 5 ? String(columns[4]) : nil)
+                    for line in lines.dropFirst() {
+                        let pair = line.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                        if pair.count == 2 { resolved[String(pair[0])] = String(pair[1]) }
+                    }
                 }
-            }
+            } catch {}
             let preview = result
+            let launch = resolved
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.previewRevision == revision else { return }
                 self.profile = preview
+                self.resolvedLaunch = launch
             }
         }
     }
@@ -262,16 +316,26 @@ final class Launcher: ObservableObject {
         guard let script else { showError(LocalizedMessage("error.scriptMissing")); return }
         var args = [check ? "check" : "play"] + settings.arguments
         var workspace: URL?
-        if !check && settings.prewarm && !settings.usesViceMac {
-            let temporary = FileManager.default.temporaryDirectory
-                .appendingPathComponent("metalbridge-launch.\(UUID().uuidString)", isDirectory: true)
+        let canSkip = !check && settings.prewarm && !settings.usesViceMac
+        let switches = settings.engineOverrides
+        if canSkip || !switches.isEmpty {
             do {
-                try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false,
-                                                        attributes: [.posixPermissions: 0o700])
-            } catch { showError(LocalizedMessage("error.system", error.localizedDescription)); return }
-            workspace = temporary
-            skipURL = temporary.appendingPathComponent("skip-shaders")
-            args += ["--skip-file", temporary.appendingPathComponent("skip-shaders").path]
+                let temporary = try EngineSwitches.workspace()
+                workspace = temporary
+                if !switches.isEmpty {
+                    let file = try EngineSwitches.write(switches, to: temporary, viceMac: settings.usesViceMac)
+                    args += ["--switches-file", file.path]
+                }
+                if canSkip {
+                    let skip = temporary.appendingPathComponent("skip-shaders")
+                    skipURL = skip
+                    args += ["--skip-file", skip.path]
+                }
+            } catch {
+                if let workspace { try? FileManager.default.removeItem(at: workspace) }
+                showError(LocalizedMessage("error.system", error.localizedDescription))
+                return
+            }
         }
         start(script, arguments: args, operation: check ? .check : .play, workspace: workspace)
     }

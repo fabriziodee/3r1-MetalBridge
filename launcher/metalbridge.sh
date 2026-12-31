@@ -6,7 +6,7 @@ source "$src/driver-messages.sh"
 
 [[ $# -ge 4 ]] || fail error.usage 'Usage: metalbridge.sh check|play|describe ENGINE GAME.exe controller|mouse [options]'
 action=$1
-case "$action" in check|play|describe) ;; *) fail error.action 'Choose check, play, or describe.' ;; esac
+case "$action" in check|play|describe|inspect) ;; *) fail error.action 'Choose check, play, or describe.' ;; esac
 engine_argument=$2
 game_argument=$3
 case "$4" in
@@ -27,6 +27,7 @@ custom_render=0.666667
 prewarm=0
 jobs=''
 skip_file=''
+switches_file=''
 vice_output=''
 vice_scale=''
 vice_upscaler=auto
@@ -54,6 +55,7 @@ while [[ $# -gt 0 ]]; do
         --prewarm) prewarm=$2 ;;
         --jobs) jobs=$2 ;;
         --skip-file) skip_file=$2 ;;
+        --switches-file) switches_file=$2 ;;
         --vice-output) vice_output=$2 ;;
         --vice-scale) vice_scale=$2 ;;
         --vice-upscaler) vice_upscaler=$2 ;;
@@ -74,7 +76,7 @@ done
 vice_mode=0
 case "$preset" in
     speed|balanced|quality|recommended|custom) ;;
-    vicemac-standard|m1-max-quality|m1-max-performance|m1-max-detail) vice_mode=1 ;;
+    vicemac-standard|m1-max-quality|m1-max-performance|m1-max-detail|m1-max-native) vice_mode=1 ;;
     *) fail error.preset 'Unknown preset.' ;;
 esac
 case "$console" in series-s|series-x) ;; *) fail error.console 'Choose Series S or Series X.' ;; esac
@@ -89,12 +91,14 @@ case "$custom_render" in 0.5|0.58|0.666667|0.75|1) ;; *) fail error.scale 'Unsup
 
 source "$src/profiles.sh"
 source "$src/vice-profiles.sh"
+source "$src/engine-overrides.sh"
 
 [[ $(uname -m) == arm64 ]] || fail error.appleSilicon 'Run MetalBridge natively on an Apple Silicon Mac.'
 version=$(sw_vers -productVersion)
 [[ ${version%%.*} -ge 27 ]] || fail error.macos 'This ARM64 Wine engine requires macOS 27 or later.'
 [[ -n "$engine_argument" ]] || fail error.chooseEngine 'Choose the engine folder.'
 engine=$(cd -- "$engine_argument" && pwd -P) || fail error.engineFolder 'The engine folder is unavailable.'
+read_engine_overrides
 if [[ "$vice_mode" == 1 ]]; then
     vice_launcher="$engine/tools/macos/repro-native.sh"
     [[ -x "$vice_launcher" ]] || fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
@@ -103,9 +107,20 @@ if [[ "$vice_mode" == 1 ]]; then
 else
     memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
     resolve_profile "$engine" "$memory"
+    graphics+=("${overrides[@]+"${overrides[@]}"}")
+    output=$(engine_value VICTORY_OUTPUT "${graphics[@]}")
+    render=$(engine_value VICTORY_FFX_SCALE "${graphics[@]}")
 fi
-if [[ "$action" == describe ]]; then
+if [[ "$action" == describe || "$action" == inspect ]]; then
     if [[ "$vice_mode" == 1 ]]; then show_vice_profile; else show_profile; fi
+    if [[ "$action" == inspect ]]; then
+        if [[ "$vice_mode" == 1 ]]; then
+            show_engine_switches RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info "${vice_graphics[@]}"
+        else
+            show_engine_switches VICTORY_GPU=metal "VICTORY_MOUSE=$mouse" \
+                "ZV_TRANSLATE_AHEAD=$prewarm" "ZV_TRANSLATE_JOBS=$jobs" "${graphics[@]}"
+        fi
+    fi
     exit 0
 fi
 game_dir=$(cd -- "$(dirname -- "$game_argument")" && pwd -P) || fail error.gameVolume 'The game volume is unavailable.'

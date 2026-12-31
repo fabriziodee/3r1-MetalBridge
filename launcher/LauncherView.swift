@@ -12,9 +12,14 @@ private struct ViceMacLiveStatus: View {
                     .precision(.fractionLength(1)).locale(Locale(identifier: language))
                 let factor = telemetry.frameGeneration > 1 ? "\(telemetry.frameGeneration)×" :
                     LanguageCatalog.text("option.off", language: language)
-                Text(LocalizedMessage("vice.telemetry", telemetry.renderedFPS.formatted(format),
-                                      telemetry.displayedFPS.formatted(format), factor).text(language))
-                    .font(.callout).monospacedDigit()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(LocalizedMessage("vice.telemetry", telemetry.renderedFPS.formatted(format),
+                                          telemetry.displayedFPS.formatted(format), factor).text(language))
+                        .font(.callout).monospacedDigit()
+                    Text(LocalizedMessage("vice.frameBudget", telemetry.renderedP95Milliseconds.formatted(format),
+                                          (1000.0 / 60).formatted(format)).text(language))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .task(id: log) {
@@ -56,6 +61,7 @@ struct LauncherView: View {
             if launcher.settings.usesViceMac { viceMacSheet } else { advancedSheet }
         }
         .sheet(isPresented: $launcher.showDetails) { detailsSheet }
+        .sheet(isPresented: $launcher.showEngineSwitches) { EngineSwitchEditor(launcher: launcher) }
     }
 
     private var hero: some View {
@@ -199,7 +205,12 @@ struct LauncherView: View {
             }
             if launcher.settings.usesViceMac {
                 if let profile = launcher.profile, let upscaler = profile.upscaler, let fg = profile.frameGeneration {
-                    let name = upscaler == "fsr4-lite-rg" ? "FSR 4 Lite-RG" : t("vice.metalfx")
+                    let name = switch upscaler {
+                    case "metalfx": t("vice.metalfx")
+                    case "spatial": "MetalFX Spatial"
+                    case "fsr4-lite-rg": "FSR 4 Lite-RG"
+                    default: upscaler
+                    }
                     let frames = fg == "off" ? t("option.off") : "\(fg)×"
                     Text("\(name) · \(t("advanced.framegen")) \(frames)")
                         .font(.callout).foregroundStyle(.secondary)
@@ -231,6 +242,11 @@ struct LauncherView: View {
                     Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
                 }
                 .buttonStyle(.link)
+            }
+            if !launcher.settings.engine.isEmpty {
+                Button { launcher.showEngineSwitches = true } label: {
+                    Label(t("expert.title"), systemImage: "list.bullet.rectangle")
+                }.buttonStyle(.link)
             }
         }
         .disabled(launcher.busy)
@@ -433,6 +449,7 @@ struct LauncherView: View {
                     var defaults = ViceMacOptions()
                     defaults.preset = launcher.settings.activePreset
                     launcher.settings.viceMac = defaults
+                    launcher.settings.engineOverrides = [:]
                 }
                 Spacer()
                 Button(t("button.done")) { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
