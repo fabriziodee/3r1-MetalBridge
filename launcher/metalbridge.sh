@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
     esac
     shift 2
 done
-case "$preset" in speed|balanced|quality|recommended|custom) ;; *) fail error.preset 'Unknown preset.' ;; esac
+case "$preset" in speed|balanced|quality|recommended|custom|m1-max-quality) ;; *) fail error.preset 'Unknown preset.' ;; esac
 case "$console" in series-s|series-x) ;; *) fail error.console 'Choose Series S or Series X.' ;; esac
 case "$variant" in standard|stable|diagnostics) ;; *) fail error.variant 'Unknown advanced profile.' ;; esac
 for option in "$hdr" "$framegen" "$dualsense"; do
@@ -63,8 +63,30 @@ version=$(sw_vers -productVersion)
 [[ ${version%%.*} -ge 27 ]] || fail error.macos 'This ARM64 Wine engine requires macOS 27 or later.'
 [[ -n "$engine_argument" ]] || fail error.chooseEngine 'Choose the engine folder.'
 engine=$(cd -- "$engine_argument" && pwd -P) || fail error.engineFolder 'The engine folder is unavailable.'
-memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
-resolve_profile "$engine" "$memory"
+if [[ "$preset" == m1-max-quality ]]; then
+    vice_preset="$src/m1-max-quality.txt"
+    vice_launcher="$engine/tools/macos/repro-native.sh"
+    [[ -x "$vice_launcher" ]] || fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
+    [[ -r "$vice_preset" ]] || fail error.scriptMissing 'The included ViceMac preset is missing.'
+    vice_graphics=()
+    while IFS= read -r entry || [[ -n "$entry" ]]; do
+        case "$entry" in ''|'#'*) continue ;; esac
+        [[ "$entry" =~ ^WINMAC_[A-Z0-9_]+= ]] || fail error.scriptMissing 'The included ViceMac preset is invalid.'
+        vice_graphics+=("$entry")
+    done < "$vice_preset"
+    output=$(profile_value WINMAC_OUTPUT "$vice_preset" || true)
+    render=$(profile_value WINMAC_UPSCALER_MODE "$vice_preset" || true)
+    [[ "$output" =~ ^[0-9]+x[0-9]+$ && "$render" =~ ^[0-9]+%$ ]] ||
+        fail error.scriptMissing 'The included ViceMac preset is invalid.'
+    render=$(awk -v size="$output" -v scale="$render" 'BEGIN {
+        split(size, side, "x"); sub(/%$/, "", scale)
+        printf "%dx%d", int(side[1] * scale / 1600 + 0.5) * 16, int(side[2] * scale / 1600 + 0.5) * 16
+    }')
+    profile=$preset
+else
+    memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
+    resolve_profile "$engine" "$memory"
+fi
 if [[ "$action" == describe ]]; then
     show_profile
     exit 0
@@ -81,6 +103,46 @@ if [[ ${game_dir##*/} == exe && -f "${game_dir%/*}/${game##*/}" &&
     game="${game_dir%/*}/${game##*/}"
 fi
 windows_game="Z:${game//\//\\}"
+
+if [[ "$preset" == m1-max-quality ]]; then
+    vice_wine="$engine/target/wine-cx/bin"
+    vice_bridge="$engine/target/metal"
+    source_engine="$engine/target/x86_64-pc-windows-gnullvm/release/winmac.exe"
+    [[ -x "$vice_wine/wine" && -x "$vice_wine/wineserver" &&
+       -s "$vice_bridge/x86_64-windows/winmac_metal.dll" && -s "$vice_bridge/x86_64-unix/winmac_metal.so" &&
+       ( -s "$engine/target/engine/engine.json" || -s "$source_engine" ) ]] ||
+        fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
+    if [[ "$action" == check ]]; then
+        show_profile
+        exit 0
+    fi
+    logs="$HOME/Library/Logs/3r1 MetalBridge"
+    mkdir -p "$logs"
+    session_key=$(printf '%s\n' "$engine" | shasum -a 256 | cut -d ' ' -f 1)
+    lock="$logs/vicemac-$session_key.lock"
+    /usr/bin/shlock -f "$lock" -p "$$" ||
+        fail error.sessionExists 'A session is already running for this engine. Close it before trying again.'
+    trap 'rm -f -- "$lock"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    log="$logs/vicemac-$(date +%Y%m%d-%H%M%S)-$$.log"
+    vice_build=()
+    if [[ -s "$source_engine" && -d "$engine/target/cargo-cache/registry" ]]; then
+        vice_build=("CARGO_HOME=$engine/target/cargo-cache" WINMAC_PREBUILT=0)
+    fi
+    announce status.launching 'Launching with native Metal…'
+    if ! (
+        set -C
+        /usr/bin/env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+            PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin" \
+            TMPDIR="${TMPDIR:-/tmp}" "${vice_build[@]+"${vice_build[@]}"}" \
+            RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info "${vice_graphics[@]}" \
+            "$vice_launcher" "$game" > "$log" 2>&1
+    ); then
+        fail error.viceMacLaunch "ViceMac stopped. See $log." "$log"
+    fi
+    exit 0
+fi
 
 manifest="$engine/target/engine/engine.json"
 [[ -r "$manifest" && -x "$engine/tools/macos/forjavi-play.sh" ]] ||

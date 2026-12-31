@@ -76,7 +76,7 @@ struct LauncherView: View {
         VStack(alignment: .leading, spacing: 8) {
             heading(t("preset.heading"))
                 .padding(.bottom, 3)
-            ForEach(Preset.allCases) { preset in
+            ForEach(launcher.settings.availablePresets) { preset in
                 presetButton(preset)
             }
         }
@@ -84,9 +84,9 @@ struct LauncherView: View {
     }
 
     private func presetButton(_ preset: Preset) -> some View {
-        let selected = launcher.settings.preset == preset
+        let selected = launcher.settings.activePreset == preset
         return Button {
-            launcher.settings.preset = preset
+            if !selected { launcher.settings.preset = preset }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: preset.symbol)
@@ -148,40 +148,44 @@ struct LauncherView: View {
                 }
                 Divider()
                 pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
-                Divider()
-                HStack(spacing: 14) {
-                    Picker(t("input.heading"), selection: $launcher.settings.input) {
-                        Text(t("input.controller")).tag("controller")
-                        Text(t("input.mouse")).tag("mouse")
+                if !launcher.settings.usesViceMac {
+                    Divider()
+                    HStack(spacing: 14) {
+                        Picker(t("input.heading"), selection: $launcher.settings.input) {
+                            Text(t("input.controller")).tag("controller")
+                            Text(t("input.mouse")).tag("mouse")
+                        }
+                        Picker(t("console.heading"), selection: $launcher.settings.console) {
+                            Text("Series S").tag("series-s")
+                            Text("Series X").tag("series-x")
+                        }
                     }
-                    Picker(t("console.heading"), selection: $launcher.settings.console) {
-                        Text("Series S").tag("series-s")
-                        Text("Series X").tag("series-x")
-                    }
+                    .pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
             }
-            if launcher.settings.preset == .custom {
+            if launcher.settings.activePreset == .custom {
                 panel { customOptions }
             }
-            panel {
-                HStack(spacing: 10) {
-                    Image(systemName: "sparkle").font(.system(size: 18)).frame(width: 24)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(t("shaders.prepare")).font(.subheadline.weight(.semibold))
-                        Text(t("shaders.description"))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !launcher.settings.usesViceMac {
+                panel {
+                    HStack(spacing: 10) {
+                        Image(systemName: "sparkle").font(.system(size: 18)).frame(width: 24)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(t("shaders.prepare")).font(.subheadline.weight(.semibold))
+                            Text(t("shaders.description"))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Toggle(t("shaders.prepare"), isOn: $launcher.settings.prewarm)
+                            .labelsHidden().toggleStyle(.switch)
+                            .accessibilityLabel(t("shaders.prepare"))
                     }
-                    Spacer()
-                    Toggle(t("shaders.prepare"), isOn: $launcher.settings.prewarm)
-                        .labelsHidden().toggleStyle(.switch)
-                        .accessibilityLabel(t("shaders.prepare"))
                 }
+                Button { launcher.showAdvanced = true } label: {
+                    Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
+                }
+                .buttonStyle(.link)
             }
-            Button { launcher.showAdvanced = true } label: {
-                Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
-            }
-            .buttonStyle(.link)
         }
         .disabled(launcher.busy)
     }

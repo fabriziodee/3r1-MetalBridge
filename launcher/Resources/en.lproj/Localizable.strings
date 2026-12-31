@@ -10,6 +10,8 @@
 "preset.recommended.description" = "Adjusted for your Mac’s memory";
 "preset.quality.name" = "Quality";
 "preset.quality.description" = "Higher image definition";
+"preset.m1-max-quality.name" = "M1 Max Quality";
+"preset.m1-max-quality.description" = "ViceMac · 720p SDR · 3× frame generation";
 "preset.custom.name" = "Custom";
 "preset.custom.description" = "Set resolution and scale manually";
 "launch.heading" = "Launch";
@@ -98,6 +100,8 @@
 "error.gameFile" = "Choose a readable .exe file.";
 "error.gameNotEngine" = "Choose the game executable. victory.exe is the engine.";
 "error.pathBackslash" = "The path contains a backslash.";
+"error.viceMacEngine" = "Choose a prepared ViceMac checkout.";
+"error.viceMacLaunch" = "ViceMac stopped. See %@.";
 "error.preparedEngine" = "Choose a prepared ARM64 VIctory engine folder.";
 "error.wineMissing" = "The engine is missing ARM64 Wine.";
 "error.runtimeMissing" = "The engine is missing the %@ runtime.";

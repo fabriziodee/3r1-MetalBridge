@@ -17,7 +17,8 @@ CLANG_MODULE_CACHE_PATH="$module_cache" swiftc -target arm64-apple-macos27.0 -pa
     "$src/MetalBridge.swift" "$src/LauncherView.swift" "$src/Localization.swift" "$src/BundledEngine.swift" \
     "$src/ShaderPreparation.swift" \
     -o "$bundle/Contents/MacOS/MetalBridge"
-cp "$src/metalbridge.sh" "$src/profiles.sh" "$src/driver-messages.sh" "$bundle/Contents/Resources/"
+cp "$src/metalbridge.sh" "$src/profiles.sh" "$src/driver-messages.sh" "$src/m1-max-quality.txt" "$bundle/Contents/Resources/"
+cp "$src/../NOTICE" "$bundle/Contents/Resources/"
 if [[ -n "$engine_archive" ]]; then
     package="$src/engine-package.plist"
     expected=$(/usr/bin/plutil -extract sha256 raw -o - "$package")

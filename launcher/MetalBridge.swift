@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 enum Preset: String, CaseIterable, Codable, Identifiable {
     case speed, balanced, recommended, quality, custom
+    case m1MaxQuality = "m1-max-quality"
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -14,6 +15,7 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
         case .recommended: "star"
         case .quality: "viewfinder"
         case .custom: "slider.horizontal.3"
+        case .m1MaxQuality: "cpu"
         }
     }
     var subtitleKey: String { "preset.\(rawValue).description" }
@@ -49,15 +51,25 @@ struct Settings: Codable {
 
     var hasPaths: Bool { !engine.isEmpty && !game.isEmpty }
 
+    var usesViceMac: Bool {
+        !engine.isEmpty && FileManager.default.isExecutableFile(atPath: engine + "/tools/macos/repro-native.sh")
+    }
+
+    var activePreset: Preset { usesViceMac ? .m1MaxQuality : (preset == .m1MaxQuality ? .speed : preset) }
+    var availablePresets: [Preset] {
+        usesViceMac ? [.m1MaxQuality] : Preset.allCases.filter { $0 != .m1MaxQuality }
+    }
+
     var arguments: [String] {
-        let wantsHDR = hdr == "on" || (hdr == "auto" && preset == .recommended)
+        if usesViceMac { return [engine, game, "controller", "--preset", activePreset.rawValue] }
+        let wantsHDR = hdr == "on" || (hdr == "auto" && activePreset == .recommended)
         let display = NSScreen.screens.first
         let capableDisplay = (display?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) >= 2.5
         let manifest = URL(fileURLWithPath: engine).appendingPathComponent("target/engine/engine.json")
         let data = try? Data(contentsOf: manifest)
         let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
         let capableEngine = (json?["knows"] as? [String])?.contains("hdr") == true
-        return [engine, game, input, "--preset", preset.rawValue, "--console", console,
+        return [engine, game, input, "--preset", activePreset.rawValue, "--console", console,
                 "--hdr", wantsHDR && capableDisplay && capableEngine ? "on" : "off",
                 "--framegen", framegen, "--dualsense", input == "mouse" ? "off" : dualsense, "--variant", variant,
                 "--output", output, "--render", render,
@@ -199,7 +211,7 @@ final class Launcher: ObservableObject {
         guard let script else { showError(LocalizedMessage("error.scriptMissing")); return }
         var args = [check ? "check" : "play"] + settings.arguments
         var workspace: URL?
-        if !check && settings.prewarm {
+        if !check && settings.prewarm && !settings.usesViceMac {
             let temporary = FileManager.default.temporaryDirectory
                 .appendingPathComponent("metalbridge-launch.\(UUID().uuidString)", isDirectory: true)
             do {

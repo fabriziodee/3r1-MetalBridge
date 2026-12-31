@@ -10,6 +10,8 @@
 "preset.recommended.description" = "Ajustado à memória do Mac";
 "preset.quality.name" = "Qualidade";
 "preset.quality.description" = "Mais definição de imagem";
+"preset.m1-max-quality.name" = "M1 Max Qualidade";
+"preset.m1-max-quality.description" = "ViceMac · 720p SDR · geração 3×";
 "preset.custom.name" = "Personalizado";
 "preset.custom.description" = "Resolução e escala manuais";
 "launch.heading" = "Inicialização";
@@ -98,6 +100,8 @@
 "error.gameFile" = "Selecione um arquivo .exe legível.";
 "error.gameNotEngine" = "Selecione o executável do jogo. victory.exe é o motor.";
 "error.pathBackslash" = "O caminho contém uma barra invertida.";
+"error.viceMacEngine" = "Escolha uma instalação preparada do ViceMac.";
+"error.viceMacLaunch" = "O ViceMac parou. Consulte %@.";
 "error.preparedEngine" = "Selecione a pasta de um motor VIctory ARM64 já preparado.";
 "error.wineMissing" = "Falta o Wine ARM64 no motor.";
 "error.runtimeMissing" = "Falta o ambiente de execução %@ no motor.";

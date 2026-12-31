@@ -23,6 +23,17 @@ The menu changes the launcher’s interface and its own messages. The game and V
 
 ## Graphics presets
 
+### ViceMac
+
+Select your prepared ViceMac checkout in the engine picker to use **M1 Max Quality**. The launcher
+uses the included `launcher/m1-max-quality.txt` profile and starts the Rosetta engine through
+ViceMac’s own launch script. The profile uses 1280 × 720 SDR, MetalFX temporal, 3× frame generation,
+8× anisotropic filtering and a 1272 × 686 Metal drawable. The existing Wine prefix and saves stay
+with the selected engine. **Check** verifies the local engine files and shows the render and output
+sizes. **Open logs** opens the MetalBridge folder containing the ViceMac log.
+
+### VIctory
+
 The launcher reads the local engine's profile lists. These are the reference sizes for VIctory 0.6.0.
 
 | Preset | Internal rendering | Output |

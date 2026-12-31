@@ -56,3 +56,50 @@ variant=stable
 check speed 34359738368 1664x936 896x504 zverdvd_eco
 ! has VICTORY_METAL_CPU_TIMES=1 || fail 'Diagnostics leaked when changing profile.'
 printf '%s\n' 'Preset matrix passed.'
+
+if [[ $(uname -s) != Darwin || $(uname -m) != arm64 ]]; then
+    printf '%s\n' 'ViceMac driver test requires Apple Silicon macOS.'
+    exit 0
+fi
+macos_version=$(sw_vers -productVersion)
+if [[ ${macos_version%%.*} -lt 27 ]]; then
+    printf '%s\n' 'ViceMac driver test requires macOS 27 or later.'
+    exit 0
+fi
+
+vice="$root/ViceMac checkout"
+game="$root/Test Game.exe"
+driver="$src/metalbridge.sh"
+mkdir -p "$vice/tools/macos" "$vice/target/wine-cx/bin" "$vice/target/engine" \
+    "$vice/target/metal/x86_64-windows" "$vice/target/metal/x86_64-unix"
+printf '%s\n' fixture > "$game"
+printf '%s\n' '{}' > "$vice/target/engine/engine.json"
+for item in x86_64-windows/winmac_metal.dll x86_64-unix/winmac_metal.so; do
+    printf '%s\n' fixture > "$vice/target/metal/$item"
+done
+for item in wine wineserver; do
+    printf '%s\n' '#!/bin/sh' 'exit 1' > "$vice/target/wine-cx/bin/$item"
+    chmod +x "$vice/target/wine-cx/bin/$item"
+done
+cat > "$vice/tools/macos/repro-native.sh" <<'STUB'
+#!/bin/bash
+set -eu
+[[ "$RAYS" == 0 && "$WINMAC_PACE_32" == 1 && -z "${FORJAVI_WINE+x}" && -f "$1" ]]
+[[ "$WINMAC_OUTPUT" == 1280x720 && "$WINMAC_UPSCALER_MODE" == 50% && "$WINMAC_HDR" == 0 ]]
+[[ "$WINMAC_FIDELITYFX_METALFX" == temporal && "$WINMAC_FSR4" == 0 &&
+   "$WINMAC_METALFX_FG" == 1 && "$WINMAC_METALFX_FG_FACTOR" == 3 ]]
+[[ "$WINMAC_METAL_DRAWABLE" == 1272x686 && "$WINMAC_METAL_ANISOTROPY" == 8 && "$WINMAC_METAL_TEX_MIP_DROP" == 1 ]]
+printf '%s\n' 'ViceMac launch reached the stub.'
+touch "$HOME/vice-started"
+STUB
+chmod +x "$vice/tools/macos/repro-native.sh"
+vice_command() {
+    HOME="$root" WINMAC_HDR=1 bash "$driver" "$1" "$vice" "$game" controller --preset m1-max-quality
+}
+expected=$(printf '1280x720\t640x368\tm1-max-quality')
+[[ "$(vice_command describe)" == "$expected" && "$(vice_command check)" == "$expected" ]]
+[[ ! -e "$root/vice-started" ]]
+vice_command play
+[[ -e "$root/vice-started" ]]
+grep -qF 'ViceMac launch reached the stub.' "$root/Library/Logs/3r1 MetalBridge/"vicemac-*.log
+printf '%s\n' 'ViceMac preview, preflight, and isolated launch passed.'

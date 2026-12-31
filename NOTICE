@@ -1,0 +1,10 @@
+3r1 MetalBridge supports the separately installed ViceMac engine by Dhwaj1108:
+https://github.com/Dhwaj1108/ViceMac
+
+Contains code from WinMac by sahib453 and the WinMac contributors
+https://github.com/sahib453/WinMac
+
+The M1 Max Quality profile comes from ViceMac's
+tools/macos/sets/m1-max-quality.txt. The launcher delegates to the local
+ViceMac checkout's Rosetta launch script, engine and Metal bridge.
+The VIctory component has its own notices under launcher/vendor/victory/.
