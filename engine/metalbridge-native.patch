@@ -121,7 +121,7 @@ index 1ffbe58..4be390c 100644
      fn host_pads_convert_to_console_pads() {
          let pad = XINPUT_GAMEPAD {
 diff --git a/docs/tuning.md b/docs/tuning.md
-index c76b5be..186552a 100644
+index c76b5be..d03b7fd 100644
 --- a/docs/tuning.md
 +++ b/docs/tuning.md
 @@ -242,7 +242,7 @@ the launcher defaults unchanged. Omit `WINMAC_APPLE78` to turn it off.
@@ -133,7 +133,22 @@ index c76b5be..186552a 100644
  
  On M2 the profile sets `WINMAC_METAL_DIRECT_INDIRECT_COMPUTE=4`.
  It keeps the mode 2 fence after a barrier. On a pipeline change it skips
-@@ -846,7 +846,7 @@ Balanced, FSR 4, `RAYS=1`). Each one can be turned off on its own if it misbehav
+@@ -263,6 +263,14 @@ the shared cost array and two threadgroup barriers. The default is off. Counted
+ with a zero count still write an empty record. Jobs with multiple records keep the
+ original path. Only commands that go through the clamp kernel benefit.
+ 
++`WINMAC_METAL_INLINE_INDIRECT_CLAMP=1` keeps the clamp and its indirect compute
++consumer in one Metal 4 encoder, with a device-visible dispatch barrier between
++them. It retains the encoder split for direct dispatch trials, per-encoder GPU
++profiling, ray-tracing encoder splitting, and queue recovery. The encoded draw
++and dispatch limits stay the same. The native launcher uses it on M1 Max in
++Series S at 1920×1080 with 58% MetalFX Temporal, SDR, frame generation off and ray tracing off.
++An explicit `0` restores the encoder split. Measured on Apple family 7 (M1 Max only).
++
+ ### Output size (`WINMAC_OUTPUT`)
+ 
+ The bridge keeps the temporal scaler the upscale last had made (sizes, formats and flags) beside
+@@ -846,7 +854,7 @@ Balanced, FSR 4, `RAYS=1`). Each one can be turned off on its own if it misbehav
  | `WINMAC_CUBE_DIRECT` | off; `1` on Apple family 9 | Applies to: Apple family 9 (M3, M4), measured on an M3 Max only. `1`: a cube map lookup gets the direction itself, not the console's face and coordinates turned back into one. At most 1/255 off in a test picture |
  | `WINMAC_TYPED_ONE` | off; `1` on Apple family 9 | Applies to: Apple family 9 (M3, M4), measured on an M3 Max only. `1`: a typed buffer is read and written one way whatever its format, with no lookup and branch. All 40 formats gave the same bits both ways on that GPU; not checked on others |
  | `WINMAC_SLOT_NULLS` | off; `1` on Apple family 9 | Applies to: Apple family 9 (M3, M4), measured on an M3 Max only. `1`: a raw or structured buffer is read without first asking whether its slot holds a buffer; empty slots already read as zeros. A wrong index that lands on a ray-tracing structure reads its header, not zeros. Writes are still checked. Needs `WINMAC_METAL_BOUNDS=0` |
@@ -271,7 +286,7 @@ index ddfd013..9776fd2 100644
          shutil.rmtree(private_data, ignore_errors=True)
      print("PHASE done", flush=True)
 diff --git a/tools/macos/launcher/data/switches.json b/tools/macos/launcher/data/switches.json
-index 578a205..ee85565 100644
+index 578a205..3671890 100644
 --- a/tools/macos/launcher/data/switches.json
 +++ b/tools/macos/launcher/data/switches.json
 @@ -206,7 +206,7 @@
@@ -309,7 +324,15 @@ index 578a205..ee85565 100644
   {"key": "WINMAC_METAL_DISCARD_LOADS", "name": "Skip loads of discarded targets", "summary": "Does not load picture targets the game itself threw away. Count only reports them; check paints wrongly skipped ones magenta.", "group": "GPU work", "values": "0|1|2|count|check|check2", "default": "0", "status": "experiment"},
   {"key": "WINMAC_METAL_DISPLAY_SYNC", "name": "Wait for screen refresh", "summary": "Shows each frame in step with the display. Turn off to go past the display's rate, with possible tearing.", "group": "Picture", "values": "0|1", "default": "1", "status": "stable"},
   {"key": "WINMAC_METAL_DLL", "name": "Metal bridge library path", "summary": "Where the Windows half of the Metal bridge is. The launch scripts set it.", "group": "Setup", "values": "file path", "default": "auto", "status": "internal"},
-@@ -430,7 +431,7 @@
+@@ -419,6 +420,7 @@
+  {"key": "WINMAC_METAL_SHADOW_REFRESH", "name": "Keep typed data fresh", "summary": "Copies some game data again before GPU work, so it does not freeze (car headlights flashed without it). 'shown' copies only what is in use.", "group": "Stability", "values": "0|1|spans|shown", "default": "shown", "tested": {"10": "measured"}, "needs": "WINMAC_METAL_SHADOW_SLABS goes with it", "status": "stable"},
+  {"key": "WINMAC_METAL_SHADOW_SLABS", "name": "Pack small buffer copies", "summary": "Packs many small data copies together so memory does not keep growing until the game fails after long play.", "group": "Memory", "values": "0|1", "default": "1", "status": "stable"},
+  {"key": "WINMAC_METAL_SHADOW_WATCH", "name": "Watch typed data for writes", "summary": "Reads big pieces of typed game data once a frame, not before each GPU job, while nothing writes them. Saves CPU. Turn it off if lights or surfaces flash.", "group": "Speed", "values": "0|1", "default": "0", "needs": "WINMAC_METAL_SHADOW_REFRESH at shown or spans", "status": "experiment"},
++ {"key": "WINMAC_METAL_INLINE_INDIRECT_CLAMP", "name": "Inline indirect dispatch barrier", "summary": "Keeps the indirect argument clamp and its compute dispatch inside the same Metal 4 encoder, with an explicit GPU visibility barrier.", "group": "GPU work", "values": "0|1", "default": "0", "needs": "Metal 4", "tested": {"7": "measured"}, "effect": "The native launcher enables it on M1 Max in the 1080p Balanced SDR Series S profile with frame generation and ray tracing off.", "status": "opt-in"},
+  {"key": "WINMAC_METAL_SINGLE_CLAMP", "name": "Faster single job check", "summary": "Uses a shorter safety check when the GPU is given just one job of its own choosing.", "group": "GPU work", "values": "0|1", "default": "1", "tested": {"9": "measured", "10": "measured"}, "effect": "Part of a switch set that together raised an M5 Pro from 34.4 to 38.5 fps.", "status": "stable"},
+  {"key": "WINMAC_METAL_SMALL_ATOMICS", "name": "Marks on small images", "summary": "Keeps small number images in a larger form, so the marks that see-through things leave in them are not lost.", "group": "Picture", "values": "0|1", "default": "0", "status": "opt-in"},
+  {"key": "WINMAC_METAL_STATS", "name": "CPU frame breakdown", "summary": "Writes five-second lines with CPU time per stage and frame time percentiles.", "group": "Diagnostics", "values": "set to 1 (unset: off)", "default": "unset", "status": "diagnostic"},
+@@ -430,7 +432,7 @@
   {"key": "WINMAC_METAL_TEX_PLAIN", "name": "Uncompressed scattered textures", "summary": "M5 only. Turns off the GPU's texture compression where shaders write single points: 1 fog volumes, 2 noise volumes, 4 flat textures; add them up. Not measured yet.", "group": "GPU work", "values": "0 to 7", "default": "0", "status": "experiment"},
   {"key": "WINMAC_METAL_TEX_VIEW_LEVELS", "name": "Smaller textures by view", "summary": "Makes textures only from the detail level in view, saving memory. The picture can look a little garbled in motion.", "group": "Memory", "values": "0|1", "default": "0", "effect": "Device peak 12.8 GiB against 13.8 GiB, same frame rate.", "status": "experiment"},
   {"key": "WINMAC_METAL_THREAD_PRIORITY", "name": "Favour frame threads", "summary": "Keeps the threads a frame waits for on the fast processor cores. Try it if the processor, not the GPU, limits your Mac.", "group": "Speed", "values": "0|1 or a list of submit, completion, heap, upload", "default": "0", "tested": {"10": "measured"}, "effect": "M5 Pro: no change.", "status": "opt-in"},
@@ -318,7 +341,7 @@ index 578a205..ee85565 100644
   {"key": "WINMAC_METAL_TILE_SURVEY", "name": "Time tile sizes", "summary": "Times every render pass in three tile sizes and logs the result, to find the fastest ones for your Mac.", "group": "Diagnostics", "values": "0|1", "default": "0", "needs": "WINMAC_METAL_GPU_TIMES=1", "status": "internal"},
   {"key": "WINMAC_METAL_TRACK_LEVELS", "name": "Watch only uploaded levels", "summary": "Watches only the texture levels that were loaded, cutting processor overhead. Turn off if a texture stays blurry or out of date.", "group": "Speed", "values": "0|1", "default": "1", "status": "stable"},
   {"key": "WINMAC_METAL_TWIN_JOIN", "name": "Join depth copies", "summary": "Runs neighbouring copies of shadow and depth textures as one group, so the graphics chip waits once instead of for each. On by default on M5.", "group": "GPU work", "values": "0|1", "default": "0", "status": "stable", "families": {"10": "1"}, "tested": {"10": "measured"}},
-@@ -541,7 +542,7 @@
+@@ -541,7 +543,7 @@
   {"key": "WINMAC_SDL_MFI", "name": "Bluetooth pads Wine misses", "summary": "0 lets Wine read a Bluetooth controller that macOS claims, such as an 8BitDo. Quit Wine first.", "group": "Controls", "values": "0|1", "default": "1", "status": "opt-in"},
   {"key": "WINMAC_SEE_THROUGH_SHADOWS", "name": "Shadows of leaves and fences", "summary": "Raises the quality of shadows from things with holes in them. Costs speed.", "group": "World", "values": "0 to 3", "default": "unset", "status": "opt-in"},
   {"key": "WINMAC_SERIES_S_POOLS", "name": "Less memory at 16:10", "summary": "On the Series S profile, a 16:10 or other custom output takes about 1 GB less memory for its picture, for 16 GB Macs. If the game stops at the start, turn it off.", "group": "Memory", "values": "fit", "default": "unset", "needs": "the Series S profile and an output size that is not 16:9", "status": "experiment"},
@@ -365,7 +388,7 @@ index 7dc4c7b..6612e59 100755
                  error.localizedDescription.UTF8String ?: "?");
          } else {
 diff --git a/tools/macos/play-main-mac.sh b/tools/macos/play-main-mac.sh
-index 7ada01f..52a8c11 100755
+index 7ada01f..3407658 100755
 --- a/tools/macos/play-main-mac.sh
 +++ b/tools/macos/play-main-mac.sh
 @@ -346,10 +346,9 @@ if [ "${WINMAC_GPU:-}" = metal ]; then
@@ -382,6 +405,21 @@ index 7ada01f..52a8c11 100755
    # Processor work of the title and of WinMac's own threads done in a shorter way, with the same results: pauses without
    # a Wine timer, two yields in the middle of a frame left out, the search for hidden objects, bone matrices, the path
    # search's table and the sound mixer's filters. Those that replace the title's code act on the supported build only.
+@@ -456,6 +455,14 @@ if [ "${WINMAC_GPU:-}" = metal ]; then
+   d WINMAC_METAL_BARRIER_FILTER 1
+   d WINMAC_METAL_SCOPED_BARRIERS 1
+   d WINMAC_METAL_SINGLE_CLAMP 1
++  if [ "$fg_family" = 1007 ] && [ "${WINMAC_OUTPUT:-}" = 1920x1080 ] &&
++     [ "${WINMAC_UPSCALER_MODE:-}" = '58%' ] && [ "${WINMAC_HDR:-}" = 0 ] &&
++     [ "${WINMAC_METALFX_FG:-}" = 0 ] && [ "${RAYS:-0}" = 0 ] &&
++     [ "${WINMAC_CONSOLE:-series-s}" = series-s ] && [ "${WINMAC_FSR4:-0}" = 0 ] &&
++     [ "${WINMAC_UPSCALER:-metalfx}" = metalfx ] && [ "$WINMAC_FIDELITYFX_METALFX" = temporal ] &&
++     [ "$(sysctl -n machdep.cpu.brand_string 2>/dev/null)" = 'Apple M1 Max' ]; then
++    d WINMAC_METAL_INLINE_INDIRECT_CLAMP 1
++  fi
+   # CPU, bridge and streaming: texture heap cache, scratch and packet reuse, heap assist, DirectStorage memory cache
+   # (sized by the Mac's memory: 1 GiB from 24 GB, 512 MiB at 16 GB, 256 MiB below; 128 MiB beside the store on disk,
+   # WINMAC_DSTORAGE_STORE=bcpack, which answers what memory let go), batched DirectStorage, the
 diff --git a/tools/macos/test_benchmark.py b/tools/macos/test_benchmark.py
 index 100c75c..5ead9ae 100644
 --- a/tools/macos/test_benchmark.py
@@ -441,10 +479,10 @@ index 100c75c..5ead9ae 100644
          import subprocess
          import time
 diff --git a/tools/macos/tests/tile-kinds.sh b/tools/macos/tests/tile-kinds.sh
-index f310a14..0800ecc 100755
+index f310a14..37d6c34 100755
 --- a/tools/macos/tests/tile-kinds.sh
 +++ b/tools/macos/tests/tile-kinds.sh
-@@ -18,9 +18,32 @@ int main(void)
+@@ -18,9 +18,39 @@ int main(void)
          u64 pass[53] = { 0 };                       // 48x30, no targets, two draws, 32 instances: in the table
          pass[48] = 48; pass[49] = 30;
          const u64 two[] = { HEAD(K_DRAW, 6), 4, 0, 12, 16, 0, HEAD(K_DRAW, 6), 4, 0, 12, 16, 0, HEAD(K_END_PASS, 1) };
@@ -476,11 +514,79 @@ index f310a14..0800ecc 100755
 +        for (size_t color = 0; color < 6; color++) atlas[5 * color] = 1;
 +        CHECK(tile_kinds_side(m1_1080, atlas, packed, 0, 128 * 6 + 1) == 2);
 +        CHECK(tile_kinds_side(m1_1800, atlas, packed, 0, 128 * 6 + 1) == 0);
++        u64 shadow_draws[512 * 6 + 1] = { 0 };
++        for (size_t i = 0; i < 512; i++) shadow_draws[i * 6] = HEAD(K_DRAW, 6);
++        shadow_draws[512 * 6] = HEAD(K_END_PASS, 1);
++        atlas[48] = 1536; atlas[49] = 6144;
++        for (size_t color = 0; color < 6; color++) atlas[5 * color] = 0;
++        CHECK(tile_kinds_side(m1_1080, atlas, shadow_draws, 0, 512 * 6 + 1) == 3);
++        CHECK(tile_kinds_side(m1_1080, atlas, packed, 0, 128 * 6 + 1) == 0);
          id<MTLDevice> d = MTLCreateSystemDefaultDevice();
          if (!d) { puts("tile-kinds: no Metal device, only checked the table"); return 0; }
          NSError *e = nil;
+@@ -36,7 +66,7 @@ int main(void)
+         MTLDepthStencilDescriptor *dd = [MTLDepthStencilDescriptor new];
+         dd.depthCompareFunction = MTLCompareFunctionLess; dd.depthWriteEnabled = YES;
+         id<MTLCommandQueue> q = [d newCommandQueue];
+-        id<MTLBuffer> out[3];
++        id<MTLBuffer> out[3], depth_out[3];
+         for (int k = 0; k < 3; k++) {
+             MTLTextureDescriptor *t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRG32Uint width:500 height:300 mipmapped:NO];
+             t.usage = MTLTextureUsageRenderTarget; t.storageMode = MTLStorageModePrivate;
+@@ -44,7 +74,9 @@ int main(void)
+             t.pixelFormat = MTLPixelFormatDepth32Float;
+             MTLRenderPassDescriptor *p = [MTLRenderPassDescriptor new];
+             p.colorAttachments[0].texture = c; p.colorAttachments[0].loadAction = MTLLoadActionClear; p.colorAttachments[0].storeAction = MTLStoreActionStore;
+-            p.depthAttachment.texture = [d newTextureWithDescriptor:t]; p.depthAttachment.loadAction = MTLLoadActionClear; p.depthAttachment.clearDepth = 1;
++            id<MTLTexture> depth = [d newTextureWithDescriptor:t];
++            p.depthAttachment.texture = depth; p.depthAttachment.loadAction = MTLLoadActionClear; p.depthAttachment.clearDepth = 1;
++            p.depthAttachment.storeAction = MTLStoreActionStore;
+             tile_set(p, (uint32_t)k + 1);
+             CHECK(p.tileWidth == (k == 1 ? 16 : 32) && p.tileHeight == (k ? 16 : 32));
+             id<MTLCommandBuffer> b = [q commandBuffer];
+@@ -53,9 +85,12 @@ int main(void)
+             [r drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:20000];
+             [r endEncoding];
+             out[k] = [d newBufferWithLength:500 * 300 * 8 options:0];
++            depth_out[k] = [d newBufferWithLength:500 * 300 * sizeof(float) options:0];
+             id<MTLBlitCommandEncoder> x = [b blitCommandEncoder];
+             [x copyFromTexture:c sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(500, 300, 1)
+                       toBuffer:out[k] destinationOffset:0 destinationBytesPerRow:4000 destinationBytesPerImage:1200000];
++            [x copyFromTexture:depth sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(500, 300, 1)
++                      toBuffer:depth_out[k] destinationOffset:0 destinationBytesPerRow:2000 destinationBytesPerImage:600000];
+             [x endEncoding]; [b commit]; [b waitUntilCompleted];
+             CHECK(!b.error);
+         }
+@@ -63,7 +98,9 @@ int main(void)
+         CHECK(drawn > 5000);
+         CHECK(!memcmp(out[0].contents, out[1].contents, 1200000));
+         CHECK(!memcmp(out[0].contents, out[2].contents, 1200000));
+-        printf("tile-kinds: table and picture ok (%llu pixels drawn)\n", drawn);
++        CHECK(!memcmp(depth_out[0].contents, depth_out[1].contents, 600000));
++        CHECK(!memcmp(depth_out[0].contents, depth_out[2].contents, 600000));
++        printf("tile-kinds: table, colour and depth match (%llu pixels drawn)\n", drawn);
+     }
+     return 0;
+ }
+@@ -82,3 +119,16 @@ for family in 1007 1008 1009 1010; do
+     [ "$(launch)" = unset ] && [ "$(launch WINMAC_METAL_TILE_KINDS=1)" = 1 ] || { echo "tile-kinds: wrong default on family $family" >&2; exit 1; }
+ done
+ echo 'tile-kinds: launcher defaults ok'
++
++if [ "$(sysctl -n machdep.cpu.brand_string 2>/dev/null || true)" = 'Apple M1 Max' ]; then
++    printf '#!/bin/sh\necho "${WINMAC_METAL_INLINE_INDIRECT_CLAMP-unset}"\n' > "$root/tools/macos/winmac.sh"
++    printf '#!/bin/sh\necho 1007\n' > "$root/target/metal/gpu-family"
++    inline_profile() {
++        launch WINMAC_OUTPUT=1920x1080 WINMAC_UPSCALER_MODE=58% WINMAC_HDR=0 WINMAC_METALFX_FG=0 "$@"
++    }
++    [ "$(inline_profile)" = 1 ]
++    [ "$(inline_profile WINMAC_METAL_INLINE_INDIRECT_CLAMP=0)" = 0 ]
++    [ "$(inline_profile WINMAC_UPSCALER_MODE=45%)" = unset ]
++    [ "$(inline_profile WINMAC_METALFX_FG=1)" = unset ]
++    echo 'inline-indirect: M1 Max default and opt-out ok'
++fi
 diff --git a/tools/metal/bridge/mtl4-cmd-submit.h b/tools/metal/bridge/mtl4-cmd-submit.h
-index fefe594..213d713 100644
+index fefe594..1323cca 100644
 --- a/tools/metal/bridge/mtl4-cmd-submit.h
 +++ b/tools/metal/bridge/mtl4-cmd-submit.h
 @@ -179,6 +179,15 @@ static int mtl4_shadow_encode(
@@ -499,7 +605,19 @@ index fefe594..213d713 100644
  static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0))
  {
      @autoreleasepool {
-@@ -405,6 +414,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -219,6 +228,11 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         const int rt_split = mtl4_rt_split_n();
+         const int gt_level = gt_env_level();
+         const int gt_split = (gt_level >= 2);
++        static int inline_indirect_clamp = -1;
++        if (inline_indirect_clamp < 0) {
++            const char *value = getenv("WINMAC_METAL_INLINE_INDIRECT_CLAMP");
++            inline_indirect_clamp = value && !strcmp(value, "1");
++        }
+         const int chains = barrier_chains_on();
+         if (chains && profile_cpu) barrier_chains_report(now_ns());
+ 
+@@ -405,6 +419,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          [alloc reset];
          [cb4 beginCommandBufferWithAllocator:alloc];
          int cb_open = 1, mid_committed = 0;
@@ -507,7 +625,7 @@ index fefe594..213d713 100644
  
          // Size per-slot TLAB buffer (256 KiB baseline + stream bytes, min 1 MiB).
          size_t want_tlab = (size_t)(((tlab_bytes + (256ull << 10) + 262143ull) & ~262143ull));
-@@ -662,6 +672,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -662,6 +677,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
      os_unfair_lock_unlock(&residency_lock); \
      [cb4 endCommandBuffer]; \
      cb_open = 0; \
@@ -516,7 +634,7 @@ index fefe594..213d713 100644
      int _mid_slot = slot; \
      dispatch_semaphore_t _mid_sem = mtl4_sem[_mid_slot]; \
      NSMutableArray *_mid_ret = cb_retain; cb_retain = nil; \
-@@ -681,6 +693,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -681,6 +698,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          atomic_fetch_sub(&cb_inflight, 1); \
          mtl4_slow_note("mid", _mid_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime); \
          atomic_store(&cb_last_done_ns, now_ns()); \
@@ -524,7 +642,7 @@ index fefe594..213d713 100644
          int _fb_ok = (fb.error == nil); \
          if (fb.error) { \
              if (error_word) atomic_fetch_add(error_word, 1); \
-@@ -732,6 +745,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -732,6 +750,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          // rest is encoded. The queue runs the parts in order, as for the other cuts within a submission.
          const u64 ec_ns = mtl4_early_commit_ns();
          u64 ec_began = ec_ns ? now_ns() : 0;
@@ -532,7 +650,36 @@ index fefe594..213d713 100644
          // Main stream decode loop.
          while (at < a->words) {
              u64 header = w[at];
-@@ -1714,8 +1728,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1214,11 +1233,23 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                             }
+                             mtl4_dispatch_clamp_batch(ce4, at_c, scratch, jobs_off, ji);
+                             if (profile_cpu) atomic_fetch_add(&ind_clamp_batches, 1);
+-                            // End and restart compute encoder so the indirect command processor
+-                            // sees clamped arguments written to `scratch`.
+-                            M4_END_CE4();
+-                            M4_PREP_DISPATCH();
+-                            if (!ok) break;
++                            if (inline_indirect_clamp && !gt4_heap && !rt_split && !direct_ind_c &&
++                                !mtl4_need_queue_bar && !atomic_load(&mtl4_post_fault_bar)) {
++                                // The indirect dispatcher reads the same scratch GPU address the clamp wrote.
++                                [ce4 barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch
++                                             visibilityOptions:MTL4VisibilityOptionDevice | alias_vis];
++                                ce4_stages_dirty |= MTLStageDispatch;
++                                M4_RESET_C();
++                                static dispatch_once_t first_inline;
++                                dispatch_once(&first_inline, ^{
++                                    fprintf(stderr, "winmac_metal: inline clamp barrier active for indirect dispatches\n");
++                                });
++                            } else {
++                                // Make scratch visible to the indirect command processor across encoders.
++                                M4_END_CE4();
++                                M4_PREP_DISPATCH();
++                                if (!ok) break;
++                            }
+                         }
+                         off = clamped_at[k] ? clamped_at[k] : ~0ull;
+                     }
+@@ -1714,8 +1745,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                  BOOL will_split = (pass_has & PASS_UNKNOWN) ? mtl4_pass_has_inpass_split(w, at + len, a->words) != 0
                                                              : (pass_has & PASS_SPLITS) != 0;
                  MTL4RenderPassDescriptor *rpd4 = mtl4_make_render_pass_desc(o, NO, will_split);
@@ -544,7 +691,7 @@ index fefe594..213d713 100644
                  if (gt4_heap && gt_n < GT_MAX) {
                      [cb4 writeTimestampIntoHeap:(id<MTL4CounterHeap>)gt4_heap atIndex:(NSUInteger)(2 * gt_n)];
                      gt_cur = &gt_rec[gt_n]; memset(gt_cur, 0, sizeof(*gt_cur)); M4_GT_PRE();
-@@ -3018,7 +3033,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3018,7 +3050,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
  #endif
                      // Prefer inline MTL4FXTemporalScaler (zero cross-queue hops) unless FSR 4 is requested.
  #if WINMAC_HAVE_MTL4FX
@@ -553,7 +700,7 @@ index fefe594..213d713 100644
                          id<MTLTexture> mfx_depth = depth_tex;
                          struct mfx_temporal_key want_mfx = want;
                          struct drop_args da;
-@@ -3163,6 +3178,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3163,6 +3195,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                                      gt_cur->pipe = GT_MFX_TEMPORAL; gt_cur->pipes = 1; gt_cur->last_pipe = GT_MFX_TEMPORAL;
                                  }
                                  [ts4 encodeToCommandBuffer:cb4];
@@ -561,7 +708,7 @@ index fefe594..213d713 100644
                                  ts4.colorTexture = nil; ts4.depthTexture = nil;
                                  ts4.motionTexture = nil; ts4.outputTexture = nil;
                                  ts4.exposureTexture = nil; ts4.reactiveMaskTexture = nil;
-@@ -3346,7 +3362,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3346,7 +3379,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                              mfx_temporal.motionVectorScaleY = (isfinite(mvy) ? mvy : 1.0f) * env_mv_sign_y;
                              mfx_temporal.depthReversed = (uflags & 0x8ull) != 0 ? YES : NO;
                              mfx_temporal.preExposure = (isfinite(pre_exp) && pre_exp > 0.0f) ? pre_exp : 1.0f;
@@ -572,7 +719,7 @@ index fefe594..213d713 100644
                              mfx_temporal.fence = nil; // Ordering handled by mtl4_xev shared event.
                              id<MTLCommandBuffer> mfx_cb = [queue commandBuffer];
                              mtl4_sync_to_m3(mfx_cb);
-@@ -3365,7 +3383,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3365,7 +3400,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                              previous_fsr4_m4 = encoded_fsr4;
                              previous_f4 = current_f4;
  #endif
@@ -584,7 +731,7 @@ index fefe594..213d713 100644
                              mfx_temporal.colorTexture = nil; mfx_temporal.depthTexture = nil;
                              mfx_temporal.motionTexture = nil; mfx_temporal.outputTexture = nil;
                              mfx_temporal.exposureTexture = nil; mfx_temporal.reactiveMaskTexture = nil;
-@@ -3710,6 +3731,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3710,6 +3748,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                  [cb4 endCommandBuffer];
                  // Its barriers never run: what they were for is owed again.
                  mtl4_alias_due = mtl4_alias_due_cpass = mtl4_alias_due_render = mtl4_alias_due_pass = 1;
@@ -594,7 +741,7 @@ index fefe594..213d713 100644
              }
              if (mid_committed) {
                  u64 err_serial = ++last_serial;
-@@ -3761,6 +3785,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3761,6 +3802,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
              atomic_fetch_sub(&cb_inflight, 1);
              mtl4_slow_note("submit", end_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime);
              atomic_store(&cb_last_done_ns, now_ns());
@@ -625,7 +772,7 @@ index 1b3b02e..01de793 100644
      }
      return nil;
 diff --git a/tools/metal/bridge/tile-kinds.h b/tools/metal/bridge/tile-kinds.h
-index 0f44323..6942167 100644
+index 0f44323..f9fc1f4 100644
 --- a/tools/metal/bridge/tile-kinds.h
 +++ b/tools/metal/bridge/tile-kinds.h
 @@ -1,7 +1,7 @@
@@ -637,7 +784,7 @@ index 0f44323..6942167 100644
  // WINMAC_METAL_TILE_SURVEY=1: time every pass in all three sizes, for making a table for another chip. Needs
  // WINMAC_METAL_GPU_TIMES=1. Logs every 30 s: mean ms, mean of squares and count for 32x32, 16x16 and 32x16.
  
-@@ -42,6 +42,53 @@ static const uint16_t tile_kinds[][7] = {
+@@ -42,6 +42,54 @@ static const uint16_t tile_kinds[][7] = {
      {1152, 720, 6, 1, 2, 0, 1}, {1152, 720, 6, 1, 3, 0, 2}, {1152, 720, 6, 1, 4, 0, 1}, {1152, 720, 8, 0, 0, 0, 1},
      {1536, 1536, 0, 1, 2, 0, 2}, {1728, 1080, 1, 1, 0, 0, 2}, {1728, 1080, 2, 0, 0, 0, 1},
  };
@@ -665,6 +812,7 @@ index 0f44323..6942167 100644
 +    {1120, 624, 6, 1, 2, 0, 1}, {1120, 624, 1, 1, 3, 1, 1},
 +    {1120, 624, 1, 1, 2, 2, 1}, {1120, 624, 1, 0, 0, 0, 1},
 +    {210, 118, 3, 0, 0, 1, 1}, {64, 64, 1, 1, 3, 0, 1},
++    {1536, 6144, 0, 1, 5, 0, 2},
 +};
 +
 +struct tile_profile {
@@ -691,7 +839,7 @@ index 0f44323..6942167 100644
  static int tile_survey(void)
  {
      static int on;
-@@ -64,33 +111,43 @@ static uint32_t tile_kind(const u64 *o, const u64 *w, u64 from, u64 words)
+@@ -64,33 +112,43 @@ static uint32_t tile_kind(const u64 *o, const u64 *w, u64 from, u64 words)
      }
      uint32_t colors = 0;
      for (int i = 0; i < 8; i++) colors += o[5 * i] != 0;
@@ -753,6 +901,122 @@ index 0f44323..6942167 100644
  // 0: leave it, 1: 32x32, 2: 16x16, 3: 32x16
  static void tile_set(id pass, uint32_t side)
  {
+diff --git a/tools/macos/tests/inline-indirect-clamp.sh b/tools/macos/tests/inline-indirect-clamp.sh
+new file mode 100755
+index 0000000..94043b9
+--- /dev/null
++++ b/tools/macos/tests/inline-indirect-clamp.sh
+@@ -0,0 +1,110 @@
++#!/bin/sh
++# Verify the Metal 4 indirect reader sees arguments written in the same encoder.
++set -eu
++dir=$(mktemp -d)
++trap 'rm -rf "$dir"' EXIT
++cat > "$dir/check.m" <<'OBJC'
++#import <Foundation/Foundation.h>
++#import <Metal/Metal.h>
++#include <string.h>
++
++#define CHECK(x) do { if (!(x)) { fprintf(stderr, "inline-indirect: %s\n", #x); return 1; } } while (0)
++enum { ROUNDS = 128, LANES = 64 };
++
++int main(void)
++{
++    @autoreleasepool {
++        id<MTLDevice> device = MTLCreateSystemDefaultDevice();
++        if (![device respondsToSelector:@selector(newMTL4CommandQueue)] || ![device supportsFamily:MTLGPUFamilyMetal4]) {
++            puts("inline-indirect: skipped, no Metal 4 device");
++            return 0;
++        }
++        id<MTL4CommandQueue> queue = [device newMTL4CommandQueue];
++        id<MTL4CommandAllocator> allocator = [device newCommandAllocator];
++        id<MTL4CommandBuffer> buffer = [device newCommandBuffer];
++        CHECK(queue && allocator && buffer);
++        NSError *error = nil;
++        NSString *source = @"#include <metal_stdlib>\nusing namespace metal;"
++            @"kernel void write_args(device const uint *count [[buffer(0)]], device uint *route [[buffer(1)]]) {"
++            @" route[0] = *count; route[1] = 1; route[2] = 1; }"
++            @"kernel void consume(device uint *output [[buffer(0)]], uint id [[thread_position_in_grid]]) {"
++            @" if (id < 64) output[id] = id + 1; }";
++        id<MTLLibrary> library = [device newLibraryWithSource:source options:nil error:&error];
++        CHECK(library);
++        id<MTLComputePipelineState> writer = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"write_args"] error:&error];
++        id<MTLComputePipelineState> reader = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"consume"] error:&error];
++        CHECK(writer && reader);
++
++        MTLResourceOptions shared = MTLResourceStorageModeShared | MTLResourceHazardTrackingModeUntracked;
++        id<MTLBuffer> inputs = [device newBufferWithLength:ROUNDS * sizeof(uint32_t) options:shared];
++        id<MTLBuffer> args = [device newBufferWithLength:32 options:shared];
++        id<MTLBuffer> result = [device newBufferWithLength:ROUNDS * LANES * sizeof(uint32_t) options:shared];
++        CHECK(inputs && args && result);
++        uint32_t *counts = inputs.contents;
++        for (unsigned i = 0; i < ROUNDS; i++) counts[i] = i % 3 ? (i * 3u) % LANES : 0;
++        id<MTLResidencySet> set = [device newResidencySetWithDescriptor:[MTLResidencySetDescriptor new] error:&error];
++        CHECK(set);
++        for (id<MTLBuffer> item in @[inputs, args, result]) [set addAllocation:item];
++        [set commit]; [set requestResidency]; [queue addResidencySet:set];
++
++        MTL4ArgumentTableDescriptor *desc = [MTL4ArgumentTableDescriptor new];
++        desc.maxBufferBindCount = 2;
++        id<MTL4ArgumentTable> table = [device newArgumentTableWithDescriptor:desc error:&error];
++        id<MTLSharedEvent> event = [device newSharedEvent];
++        id<MTLFence> fence = [device newFence];
++        CHECK(table && event && fence);
++        MTLSize one = MTLSizeMake(1, 1, 1);
++        MTL4VisibilityOptions visibility = MTL4VisibilityOptionDevice | MTL4VisibilityOptionResourceAlias;
++
++        for (int inline_mode = 0; inline_mode < 2; inline_mode++) {
++            memset(result.contents, 0, result.length);
++            ((uint32_t *)args.contents)[0] = LANES;
++            [allocator reset]; [buffer beginCommandBufferWithAllocator:allocator];
++            id<MTL4ComputeCommandEncoder> encoder = nil;
++            for (unsigned i = 0; i < ROUNDS; i++) {
++                if (!encoder) {
++                    encoder = [buffer computeCommandEncoder];
++                    [encoder setArgumentTable:table];
++                    if (i) [encoder waitForFence:fence beforeEncoderStages:MTLStageDispatch];
++                }
++                [table setAddress:inputs.gpuAddress + i * sizeof(uint32_t) atIndex:0];
++                [table setAddress:args.gpuAddress atIndex:1];
++                [encoder setComputePipelineState:writer];
++                [encoder dispatchThreadgroups:one threadsPerThreadgroup:one];
++                if (inline_mode) {
++                    [encoder barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch visibilityOptions:visibility];
++                } else {
++                    [encoder updateFence:fence afterEncoderStages:MTLStageDispatch];
++                    [encoder endEncoding];
++                    encoder = [buffer computeCommandEncoder];
++                    [encoder setArgumentTable:table];
++                    [encoder waitForFence:fence beforeEncoderStages:MTLStageDispatch];
++                }
++                [table setAddress:result.gpuAddress + i * LANES * sizeof(uint32_t) atIndex:0];
++                [encoder setComputePipelineState:reader];
++                [encoder dispatchThreadgroupsWithIndirectBuffer:args.gpuAddress threadsPerThreadgroup:one];
++                if (inline_mode) {
++                    [encoder barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch visibilityOptions:visibility];
++                } else {
++                    [encoder updateFence:fence afterEncoderStages:MTLStageDispatch];
++                    [encoder endEncoding];
++                    encoder = nil;
++                }
++            }
++            if (encoder) [encoder endEncoding];
++            [buffer endCommandBuffer];
++            [queue commit:&buffer count:1];
++            [queue signalEvent:event value:inline_mode + 1];
++            CHECK([event waitUntilSignaledValue:inline_mode + 1 timeoutMS:10000]);
++            const uint32_t *seen = result.contents;
++            for (unsigned i = 0; i < ROUNDS; i++)
++                for (unsigned j = 0; j < LANES; j++)
++                    CHECK(seen[i * LANES + j] == (j < counts[i] ? j + 1 : 0));
++        }
++        printf("inline-indirect: split and inline encoders saw identical arguments in %d rounds each\n", ROUNDS);
++        return 0;
++    }
++}
++OBJC
++clang -fobjc-arc -O1 -Wno-unguarded-availability-new -framework Foundation -framework Metal "$dir/check.m" -o "$dir/check"
++"$dir/check"
 diff --git a/tools/macos/tests/mfx-temporal-clamp.sh b/tools/macos/tests/mfx-temporal-clamp.sh
 new file mode 100755
 index 0000000..e14b08c
