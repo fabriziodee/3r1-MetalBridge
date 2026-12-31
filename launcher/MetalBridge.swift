@@ -5,6 +5,9 @@ import UniformTypeIdentifiers
 enum Preset: String, CaseIterable, Codable, Identifiable {
     case speed, balanced, recommended, quality, custom
     case m1MaxQuality = "m1-max-quality"
+    case m1MaxPerformance = "m1-max-performance"
+    case m1MaxDetail = "m1-max-detail"
+    case viceMacStandard = "vicemac-standard"
 
     var id: String { rawValue }
     var name: String { rawValue.capitalized }
@@ -16,9 +19,42 @@ enum Preset: String, CaseIterable, Codable, Identifiable {
         case .quality: "viewfinder"
         case .custom: "slider.horizontal.3"
         case .m1MaxQuality: "cpu"
+        case .m1MaxPerformance: "bolt"
+        case .m1MaxDetail: "viewfinder"
+        case .viceMacStandard: "dial.medium"
         }
     }
     var subtitleKey: String { "preset.\(rawValue).description" }
+    var isViceMac: Bool { [.m1MaxQuality, .m1MaxPerformance, .m1MaxDetail, .viceMacStandard].contains(self) }
+}
+
+struct ViceMacOptions: Codable {
+    var preset: Preset = .m1MaxQuality
+    var output = ""
+    var scale = ""
+    var upscaler = "auto"
+    var framegen = "auto"
+    var hdr = false
+    var aniso = ""
+    var crowd = ""
+    var traffic = ""
+    var draw = ""
+    var mips = ""
+    var drawable = "preset"
+    var keymap = ""
+    var aim = true
+    var counter = true
+    var diagnostics = false
+    var prewarm = false
+
+    var arguments: [String] {
+        ["--preset", preset.rawValue, "--vice-output", output, "--vice-scale", scale,
+         "--vice-upscaler", upscaler, "--vice-fg", framegen, "--hdr", hdr ? "on" : "off",
+         "--vice-aniso", aniso, "--vice-crowd", crowd, "--vice-traffic", traffic, "--vice-draw", draw,
+         "--vice-mips", mips, "--vice-drawable", drawable, "--vice-keymap", keymap,
+         "--vice-aim", aim ? "1" : "0", "--vice-counter", counter ? "1" : "0",
+         "--variant", diagnostics ? "diagnostics" : "standard", "--prewarm", prewarm ? "1" : "0"]
+    }
 }
 
 struct Settings: Codable {
@@ -35,6 +71,12 @@ struct Settings: Codable {
     var render = "0.666667"
     var prewarm = false
     var jobs = ""
+    private var viceMacOptions: ViceMacOptions?
+
+    var viceMac: ViceMacOptions {
+        get { viceMacOptions ?? ViceMacOptions() }
+        set { viceMacOptions = newValue }
+    }
 
     init() {
         let local = FileManager.default.homeDirectoryForCurrentUser
@@ -55,13 +97,17 @@ struct Settings: Codable {
         !engine.isEmpty && FileManager.default.isExecutableFile(atPath: engine + "/tools/macos/repro-native.sh")
     }
 
-    var activePreset: Preset { usesViceMac ? .m1MaxQuality : (preset == .m1MaxQuality ? .speed : preset) }
+    var activePreset: Preset { usesViceMac ? viceMac.preset : (preset.isViceMac ? .speed : preset) }
     var availablePresets: [Preset] {
-        usesViceMac ? [.m1MaxQuality] : Preset.allCases.filter { $0 != .m1MaxQuality }
+        Preset.allCases.filter { $0.isViceMac == usesViceMac }
+    }
+
+    mutating func selectPreset(_ preset: Preset) {
+        if usesViceMac { viceMac.preset = preset } else { self.preset = preset }
     }
 
     var arguments: [String] {
-        if usesViceMac { return [engine, game, "controller", "--preset", activePreset.rawValue] }
+        if usesViceMac { return [engine, game, "controller"] + viceMac.arguments }
         let wantsHDR = hdr == "on" || (hdr == "auto" && activePreset == .recommended)
         let display = NSScreen.screens.first
         let capableDisplay = (display?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1) >= 2.5
@@ -80,6 +126,8 @@ struct Settings: Codable {
 struct ProfilePreview: Equatable {
     let output: String
     let render: String
+    let upscaler: String?
+    let frameGeneration: String?
 }
 
 final class Launcher: ObservableObject {
@@ -101,6 +149,7 @@ final class Launcher: ObservableObject {
     @Published private(set) var everyLine = ""
     @Published private(set) var status = LocalizedMessage("status.selectPaths")
     @Published private(set) var shaderPreparation: ShaderPreparation?
+    @Published private(set) var viceMacLog: URL?
     @Published private(set) var failure = false
     @Published private(set) var busy = false
     @Published private(set) var canSkipShaders = false
@@ -191,9 +240,11 @@ final class Launcher: ObservableObject {
             if (try? task.run()) != nil {
                 let data = output.fileHandleForReading.readDataToEndOfFile()
                 task.waitUntilExit()
-                let columns = String(decoding: data, as: UTF8.self).split(separator: "\t")
-                if task.terminationStatus == 0, columns.count == 3 {
-                    result = ProfilePreview(output: String(columns[0]), render: String(columns[1]))
+                let columns = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines).split(separator: "\t")
+                if task.terminationStatus == 0, [3, 5].contains(columns.count) {
+                    result = ProfilePreview(output: String(columns[0]), render: String(columns[1]),
+                                            upscaler: columns.count == 5 ? String(columns[3]) : nil,
+                                            frameGeneration: columns.count == 5 ? String(columns[4]) : nil)
                 }
             }
             let preview = result
@@ -306,6 +357,10 @@ final class Launcher: ObservableObject {
         } else if line.hasPrefix("ForjaVI ") {
             shaderLogURL = ShaderPreparation.progressLog(from: line)
             status = LocalizedMessage("status.started")
+        } else if line.hasPrefix("METALBRIDGE_STATUS\tstatus.viceMacLog\t") {
+            let log = line.dropFirst("METALBRIDGE_STATUS\tstatus.viceMacLog\t".count)
+            viceMacLog = URL(fileURLWithPath: String(log))
+            status = LocalizedMessage("status.launching")
         } else if let message = driverMessage(line, type: "STATUS") {
             status = message
         }
@@ -326,6 +381,7 @@ final class Launcher: ObservableObject {
         LaunchDelegate.running = false
         shaderPreparation = nil
         shaderLogURL = nil
+        viceMacLog = nil
         canSkipShaders = false
         skipURL = nil
         let lines = text.split(whereSeparator: \.isNewline).map(String.init)
@@ -360,6 +416,16 @@ final class Launcher: ObservableObject {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             NSWorkspace.shared.open(url)
         } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
+    }
+
+    var viceMacApp: URL? {
+        guard settings.usesViceMac else { return nil }
+        let url = URL(fileURLWithPath: settings.engine).appendingPathComponent("ViceMac.app")
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    func openViceMac() {
+        if let app = viceMacApp { NSWorkspace.shared.open(app) }
     }
 
     private func driverMessage(_ line: String, type: String) -> LocalizedMessage? {

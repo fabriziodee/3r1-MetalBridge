@@ -27,6 +27,19 @@ custom_render=0.666667
 prewarm=0
 jobs=''
 skip_file=''
+vice_output=''
+vice_scale=''
+vice_upscaler=auto
+vice_fg=auto
+vice_aniso=''
+vice_crowd=''
+vice_traffic=''
+vice_draw=''
+vice_mips=''
+vice_drawable=preset
+vice_keymap=''
+vice_aim=1
+vice_counter=1
 while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 ]] || fail error.optionValue "Missing value for $1." "$1"
     case "$1" in
@@ -41,11 +54,29 @@ while [[ $# -gt 0 ]]; do
         --prewarm) prewarm=$2 ;;
         --jobs) jobs=$2 ;;
         --skip-file) skip_file=$2 ;;
+        --vice-output) vice_output=$2 ;;
+        --vice-scale) vice_scale=$2 ;;
+        --vice-upscaler) vice_upscaler=$2 ;;
+        --vice-fg) vice_fg=$2 ;;
+        --vice-aniso) vice_aniso=$2 ;;
+        --vice-crowd) vice_crowd=$2 ;;
+        --vice-traffic) vice_traffic=$2 ;;
+        --vice-draw) vice_draw=$2 ;;
+        --vice-mips) vice_mips=$2 ;;
+        --vice-drawable) vice_drawable=$2 ;;
+        --vice-keymap) vice_keymap=$2 ;;
+        --vice-aim) vice_aim=$2 ;;
+        --vice-counter) vice_counter=$2 ;;
         *) fail error.unknownOption "Unknown option: $1" "$1" ;;
     esac
     shift 2
 done
-case "$preset" in speed|balanced|quality|recommended|custom|m1-max-quality) ;; *) fail error.preset 'Unknown preset.' ;; esac
+vice_mode=0
+case "$preset" in
+    speed|balanced|quality|recommended|custom) ;;
+    vicemac-standard|m1-max-quality|m1-max-performance|m1-max-detail) vice_mode=1 ;;
+    *) fail error.preset 'Unknown preset.' ;;
+esac
 case "$console" in series-s|series-x) ;; *) fail error.console 'Choose Series S or Series X.' ;; esac
 case "$variant" in standard|stable|diagnostics) ;; *) fail error.variant 'Unknown advanced profile.' ;; esac
 for option in "$hdr" "$framegen" "$dualsense"; do
@@ -57,38 +88,24 @@ case "$custom_output" in 1280x720|1664x936|1920x1080|2560x1440|3840x2160) ;; *) 
 case "$custom_render" in 0.5|0.58|0.666667|0.75|1) ;; *) fail error.scale 'Unsupported internal resolution scale.' ;; esac
 
 source "$src/profiles.sh"
+source "$src/vice-profiles.sh"
 
 [[ $(uname -m) == arm64 ]] || fail error.appleSilicon 'Run MetalBridge natively on an Apple Silicon Mac.'
 version=$(sw_vers -productVersion)
 [[ ${version%%.*} -ge 27 ]] || fail error.macos 'This ARM64 Wine engine requires macOS 27 or later.'
 [[ -n "$engine_argument" ]] || fail error.chooseEngine 'Choose the engine folder.'
 engine=$(cd -- "$engine_argument" && pwd -P) || fail error.engineFolder 'The engine folder is unavailable.'
-if [[ "$preset" == m1-max-quality ]]; then
-    vice_preset="$src/m1-max-quality.txt"
+if [[ "$vice_mode" == 1 ]]; then
     vice_launcher="$engine/tools/macos/repro-native.sh"
     [[ -x "$vice_launcher" ]] || fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
-    [[ -r "$vice_preset" ]] || fail error.scriptMissing 'The included ViceMac preset is missing.'
-    vice_graphics=()
-    while IFS= read -r entry || [[ -n "$entry" ]]; do
-        case "$entry" in ''|'#'*) continue ;; esac
-        [[ "$entry" =~ ^WINMAC_[A-Z0-9_]+= ]] || fail error.scriptMissing 'The included ViceMac preset is invalid.'
-        vice_graphics+=("$entry")
-    done < "$vice_preset"
-    output=$(profile_value WINMAC_OUTPUT "$vice_preset" || true)
-    render=$(profile_value WINMAC_UPSCALER_MODE "$vice_preset" || true)
-    [[ "$output" =~ ^[0-9]+x[0-9]+$ && "$render" =~ ^[0-9]+%$ ]] ||
-        fail error.scriptMissing 'The included ViceMac preset is invalid.'
-    render=$(awk -v size="$output" -v scale="$render" 'BEGIN {
-        split(size, side, "x"); sub(/%$/, "", scale)
-        printf "%dx%d", int(side[1] * scale / 1600 + 0.5) * 16, int(side[2] * scale / 1600 + 0.5) * 16
-    }')
-    profile=$preset
+    validate_vice_options
+    resolve_vice_profile "$engine"
 else
     memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
     resolve_profile "$engine" "$memory"
 fi
 if [[ "$action" == describe ]]; then
-    show_profile
+    if [[ "$vice_mode" == 1 ]]; then show_vice_profile; else show_profile; fi
     exit 0
 fi
 game_dir=$(cd -- "$(dirname -- "$game_argument")" && pwd -P) || fail error.gameVolume 'The game volume is unavailable.'
@@ -104,7 +121,7 @@ if [[ ${game_dir##*/} == exe && -f "${game_dir%/*}/${game##*/}" &&
 fi
 windows_game="Z:${game//\//\\}"
 
-if [[ "$preset" == m1-max-quality ]]; then
+if [[ "$vice_mode" == 1 ]]; then
     vice_wine="$engine/target/wine-cx/bin"
     vice_bridge="$engine/target/metal"
     source_engine="$engine/target/x86_64-pc-windows-gnullvm/release/winmac.exe"
@@ -113,7 +130,7 @@ if [[ "$preset" == m1-max-quality ]]; then
        ( -s "$engine/target/engine/engine.json" || -s "$source_engine" ) ]] ||
         fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
     if [[ "$action" == check ]]; then
-        show_profile
+        show_vice_profile
         exit 0
     fi
     logs="$HOME/Library/Logs/3r1 MetalBridge"
@@ -130,7 +147,7 @@ if [[ "$preset" == m1-max-quality ]]; then
     if [[ -s "$source_engine" && -d "$engine/target/cargo-cache/registry" ]]; then
         vice_build=("CARGO_HOME=$engine/target/cargo-cache" WINMAC_PREBUILT=0)
     fi
-    announce status.launching 'Launching with native Metal…'
+    announce status.viceMacLog "ViceMac log: $log" "$log"
     if ! (
         set -C
         /usr/bin/env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \

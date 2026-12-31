@@ -22,6 +22,8 @@ macOS 27 or later · VIctory 0.6.0 · Six interface languages
 
 **Speed** is the default. Choose Balanced, Recommended, Quality or Custom when you want to adjust performance, resolution or scaling. The launcher follows the macOS language by default and has a manual language selector.
 
+Select a prepared **ViceMac** checkout in the engine picker to use the M1 Max presets, advanced graphics settings and live frame-rate readings. See the [ViceMac section of the launcher guide](docs/macos-launcher.md#vicemac).
+
 ## Shader preparation
 
 Turn on **Prepare shaders before playing** to build the cache before launch. The bar shows how many shader containers VIctory has processed in the last reported file. It animates while it waits for the first count. The launcher also shows elapsed time and the age of the last log update. After one minute without a log update, it highlights the wait.

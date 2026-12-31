@@ -1,5 +1,33 @@
 import SwiftUI
 
+private struct ViceMacLiveStatus: View {
+    let log: URL
+    let language: String
+    @State private var telemetry: ViceMacTelemetry?
+
+    var body: some View {
+        Group {
+            if let telemetry {
+                let format = FloatingPointFormatStyle<Double>.number
+                    .precision(.fractionLength(1)).locale(Locale(identifier: language))
+                let factor = telemetry.frameGeneration > 1 ? "\(telemetry.frameGeneration)×" :
+                    LanguageCatalog.text("option.off", language: language)
+                Text(LocalizedMessage("vice.telemetry", telemetry.renderedFPS.formatted(format),
+                                      telemetry.displayedFPS.formatted(format), factor).text(language))
+                    .font(.callout).monospacedDigit()
+            }
+        }
+        .task(id: log) {
+            while !Task.isCancelled {
+                let sample = await Task.detached(priority: .utility) { ViceMacTelemetry.read(log) }.value
+                guard !Task.isCancelled else { break }
+                telemetry = sample
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+}
+
 struct LauncherView: View {
     @StateObject private var launcher = Launcher()
     private let accent = Color(red: 0.39, green: 0.87, blue: 0.76)
@@ -24,7 +52,9 @@ struct LauncherView: View {
         .frame(minWidth: 850, minHeight: 700)
         .onAppear { launcher.refreshProfile() }
         .environment(\.locale, Locale(identifier: launcher.language))
-        .sheet(isPresented: $launcher.showAdvanced) { advancedSheet }
+        .sheet(isPresented: $launcher.showAdvanced) {
+            if launcher.settings.usesViceMac { viceMacSheet } else { advancedSheet }
+        }
         .sheet(isPresented: $launcher.showDetails) { detailsSheet }
     }
 
@@ -86,7 +116,7 @@ struct LauncherView: View {
     private func presetButton(_ preset: Preset) -> some View {
         let selected = launcher.settings.activePreset == preset
         return Button {
-            if !selected { launcher.settings.preset = preset }
+            if !selected { launcher.settings.selectPreset(preset) }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: preset.symbol)
@@ -133,7 +163,8 @@ struct LauncherView: View {
                 .accessibilityLabel(t("language.title"))
             }
             panel {
-                pathRow(t("path.engine"), path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
+                pathRow(launcher.settings.usesViceMac ? "ViceMac · Rosetta" : t("path.engine"),
+                        path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
                 if let bundled = BundledEngine.included, launcher.settings.engine != bundled.engineURL.path {
                     HStack {
                         Button(bundled.isPrepared ? t("engine.use") : t("engine.install")) {
@@ -166,7 +197,22 @@ struct LauncherView: View {
             if launcher.settings.activePreset == .custom {
                 panel { customOptions }
             }
-            if !launcher.settings.usesViceMac {
+            if launcher.settings.usesViceMac {
+                if let profile = launcher.profile, let upscaler = profile.upscaler, let fg = profile.frameGeneration {
+                    let name = upscaler == "fsr4-lite-rg" ? "FSR 4 Lite-RG" : t("vice.metalfx")
+                    let frames = fg == "off" ? t("option.off") : "\(fg)×"
+                    Text("\(name) · \(t("advanced.framegen")) \(frames)")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button { launcher.showAdvanced = true } label: {
+                        Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
+                    }
+                    if launcher.viceMacApp != nil {
+                        Button(t("vice.open")) { launcher.openViceMac() }
+                    }
+                }.buttonStyle(.link)
+            } else {
                 panel {
                     HStack(spacing: 10) {
                         Image(systemName: "sparkle").font(.system(size: 18)).frame(width: 24)
@@ -229,6 +275,9 @@ struct LauncherView: View {
         VStack(alignment: .leading, spacing: 10) {
             if let preparation = launcher.shaderPreparation {
                 shaderStatus(preparation)
+            }
+            if let log = launcher.viceMacLog {
+                ViceMacLiveStatus(log: log, language: launcher.language)
             }
             HStack(spacing: 10) {
                 if launcher.busy && launcher.shaderPreparation == nil {
@@ -369,6 +418,76 @@ struct LauncherView: View {
         }
         .padding(24)
         .frame(width: 460)
+    }
+
+    private var viceMacSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            heading(t("advanced.heading") + " · ViceMac")
+            Form {
+                vicePictureOptions
+                viceWorldOptions
+                viceLaunchOptions
+            }
+            HStack {
+                Button(t("vice.reset")) {
+                    var defaults = ViceMacOptions()
+                    defaults.preset = launcher.settings.activePreset
+                    launcher.settings.viceMac = defaults
+                }
+                Spacer()
+                Button(t("button.done")) { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 520, height: 640)
+    }
+
+    private var vicePictureOptions: some View {
+        Section(t("vice.picture")) {
+            vicePicker("video.output", selection: $launcher.settings.viceMac.output,
+                       choices: [("", t("vice.default")), ("1280x720", "720p"), ("1664x936", "936p"),
+                                 ("1920x1080", "1080p"), ("2560x1440", "1440p"), ("3840x2160", "4K")])
+            vicePicker("video.scale", selection: $launcher.settings.viceMac.scale,
+                       choices: [("", t("vice.default"))] + ["44", "45", "50", "52", "58", "66"].map { ($0, "\($0)%") })
+            vicePicker("vice.upscaler", selection: $launcher.settings.viceMac.upscaler,
+                       choices: [("auto", t("vice.default")), ("metalfx", t("vice.metalfx")), ("fsr4", "FSR 4 Lite-RG")])
+            vicePicker("advanced.framegen", selection: $launcher.settings.viceMac.framegen,
+                       choices: [("auto", t("vice.default")), ("off", t("option.off")), ("2", "2×"), ("3", "3×")])
+            Toggle(t("advanced.hdr"), isOn: $launcher.settings.viceMac.hdr)
+            vicePicker("vice.anisotropy", selection: $launcher.settings.viceMac.aniso,
+                       choices: [("", t("vice.default")), ("0", t("option.off"))] + ["2", "4", "8", "16"].map { ($0, "\($0)×") })
+            vicePicker("vice.drawable", selection: $launcher.settings.viceMac.drawable,
+                       choices: [("preset", t("vice.default")), ("output", t("video.output"))])
+        }
+    }
+
+    private var viceWorldOptions: some View {
+        Section(t("vice.world")) {
+            let density = [("", t("vice.default")), ("0.20", "20%"), ("0.30", "30%"), ("0.40", "40%"),
+                           ("0.50", "50%"), ("0.60", "60%"), ("0.75", "75%"), ("1.00", "100%")]
+            vicePicker("vice.crowd", selection: $launcher.settings.viceMac.crowd, choices: density)
+            vicePicker("vice.traffic", selection: $launcher.settings.viceMac.traffic, choices: density)
+            vicePicker("vice.draw", selection: $launcher.settings.viceMac.draw, choices: density)
+            vicePicker("vice.mips", selection: $launcher.settings.viceMac.mips,
+                       choices: [("", t("vice.default"))] + ["0", "1", "2", "3"].map { ($0, $0) })
+        }
+    }
+
+    private var viceLaunchOptions: some View {
+        Section(t("launch.heading")) {
+            vicePicker("vice.keymap", selection: $launcher.settings.viceMac.keymap,
+                       choices: [("", t("vice.default")), ("pc", "PC"), ("playstation", "PlayStation"), ("xbox", "Xbox")])
+            Toggle(t("vice.aim"), isOn: $launcher.settings.viceMac.aim)
+            Toggle(t("vice.counter"), isOn: $launcher.settings.viceMac.counter)
+            Toggle(t("shaders.prepare"), isOn: $launcher.settings.viceMac.prewarm)
+            Toggle(t("advanced.diagnostics"), isOn: $launcher.settings.viceMac.diagnostics)
+        }
+    }
+
+    private func vicePicker(_ key: String, selection: Binding<String>, choices: [(String, String)]) -> some View {
+        Picker(t(key), selection: selection) {
+            ForEach(choices, id: \.0) { value, label in Text(label).tag(value) }
+        }
     }
 
     private var detailsSheet: some View {

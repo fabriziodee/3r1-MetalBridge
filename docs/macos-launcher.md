@@ -25,12 +25,32 @@ The menu changes the launcher’s interface and its own messages. The game and V
 
 ### ViceMac
 
-Select your prepared ViceMac checkout in the engine picker to use **M1 Max Quality**. The launcher
-uses the included `launcher/m1-max-quality.txt` profile and starts the Rosetta engine through
-ViceMac’s own launch script. The profile uses 1280 × 720 SDR, MetalFX temporal, 3× frame generation,
-8× anisotropic filtering and a 1272 × 686 Metal drawable. The existing Wine prefix and saves stay
-with the selected engine. **Check** verifies the local engine files and shows the render and output
-sizes. **Open logs** opens the MetalBridge folder containing the ViceMac log.
+Select your prepared ViceMac checkout in the engine picker. MetalBridge starts the existing Rosetta
+engine, Metal bridge and Wine prefix through ViceMac’s launch script.
+
+| Preset | Output | Render scale | Frame generation |
+| --- | --- | --- | --- |
+| M1 Max Quality | 1280 × 720 | 50% | 3× |
+| M1 Max Performance | 1280 × 720 | 45% | 3× |
+| M1 Max Detail | 1664 × 936 | 44% | 3× |
+| ViceMac Standard | 1920 × 1080 | 50% | 2× |
+
+The two 720p profiles use a 1272 × 686 Metal drawable. All four default to SDR and use 8×
+anisotropic filtering. Performance reduces distant detail, crowd and traffic. Standard uses
+60% crowd and traffic, 50% draw distance, and FSR 4 Lite-RG when the 1080p bridge and runtime
+are installed. MetalFX temporal is the fallback. The other presets default to MetalFX temporal.
+
+**Advanced settings** lets you change resolution through 4K, render scale, the upscaler, 2× or 3×
+frame generation, HDR, anisotropy, crowd, traffic, draw distance, mip levels, controls, shader
+preparation and diagnostics. 1440p and 4K select Series X. These overrides are saved separately
+from VIctory settings. The default one-level mip drop uses ViceMac's BC3 protection for textures
+up to 1024 pixels on the longest side.
+
+**Check** verifies the local engine files and reports the resolved render size, output, upscaler
+and frame-generation factor. During play the launcher reads ViceMac's presentation timestamps to
+show rendered and displayed FPS separately, along with the observed frame-generation factor.
+**Open logs** opens MetalBridge's session logs. **Open ViceMac** opens
+the checkout's own app for setup, controller bindings and other engine settings when it is present.
 
 ### VIctory
 

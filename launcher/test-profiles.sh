@@ -85,21 +85,52 @@ cat > "$vice/tools/macos/repro-native.sh" <<'STUB'
 #!/bin/bash
 set -eu
 [[ "$RAYS" == 0 && "$WINMAC_PACE_32" == 1 && -z "${FORJAVI_WINE+x}" && -f "$1" ]]
-[[ "$WINMAC_OUTPUT" == 1280x720 && "$WINMAC_UPSCALER_MODE" == 50% && "$WINMAC_HDR" == 0 ]]
-[[ "$WINMAC_FIDELITYFX_METALFX" == temporal && "$WINMAC_FSR4" == 0 &&
-   "$WINMAC_METALFX_FG" == 1 && "$WINMAC_METALFX_FG_FACTOR" == 3 ]]
-[[ "$WINMAC_METAL_DRAWABLE" == 1272x686 && "$WINMAC_METAL_ANISOTROPY" == 8 && "$WINMAC_METAL_TEX_MIP_DROP" == 1 ]]
+env | grep '^WINMAC_' > "$HOME/vice-launch-options"
 printf '%s\n' 'ViceMac launch reached the stub.'
-touch "$HOME/vice-started"
 STUB
 chmod +x "$vice/tools/macos/repro-native.sh"
 vice_command() {
-    HOME="$root" WINMAC_HDR=1 bash "$driver" "$1" "$vice" "$game" controller --preset m1-max-quality
+    local action=$1
+    shift
+    HOME="$root" WINMAC_HDR=1 bash "$driver" "$action" "$vice" "$game" controller --preset m1-max-quality "$@"
 }
-expected=$(printf '1280x720\t640x368\tm1-max-quality')
+expected=$(printf '1280x720\t640x368\tm1-max-quality\tmetalfx\t3')
 [[ "$(vice_command describe)" == "$expected" && "$(vice_command check)" == "$expected" ]]
-[[ ! -e "$root/vice-started" ]]
+[[ "$(vice_command describe --preset m1-max-performance)" == "$(printf '1280x720\t576x336\tm1-max-performance\tmetalfx\t3')" ]]
+[[ "$(vice_command describe --preset m1-max-detail)" == "$(printf '1664x936\t736x416\tm1-max-detail\tmetalfx\t3')" ]]
+[[ "$(vice_command describe --preset vicemac-standard)" == "$(printf '1920x1080\t960x544\tvicemac-standard\tmetalfx\t2')" ]]
+[[ ! -e "$root/vice-launch-options" ]]
+has_vice() { grep -Fx "$1" "$root/vice-launch-options" >/dev/null; }
 vice_command play
-[[ -e "$root/vice-started" ]]
+for assignment in WINMAC_OUTPUT=1280x720 WINMAC_UPSCALER_MODE=50% WINMAC_HDR=0 WINMAC_FSR4=0 \
+    WINMAC_FIDELITYFX_METALFX=temporal WINMAC_METALFX_FG=1 WINMAC_METALFX_FG_FACTOR=3 \
+    WINMAC_METAL_DRAWABLE=1272x686 WINMAC_METAL_ANISOTROPY=8 WINMAC_METAL_TEX_MIP_DROP=1; do
+    has_vice "$assignment"
+done
 grep -qF 'ViceMac launch reached the stub.' "$root/Library/Logs/3r1 MetalBridge/"vicemac-*.log
-printf '%s\n' 'ViceMac preview, preflight, and isolated launch passed.'
+fsr="$vice/target/metal-fsr4"
+assets="$root/FSR runtime"
+mkdir -p "$fsr/x86_64-windows" "$fsr/x86_64-unix" "$assets/src/fsr41x"
+printf '%s\n' "$assets" > "$fsr/fsr4-root"
+printf '%s\n' fixture > "$assets/src/fsr41x/fsr41x_reduced_grid.h"
+printf '%s\n' fixture > "$fsr/x86_64-windows/winmac_metal.dll"
+printf '%s\n' fixture > "$fsr/x86_64-unix/winmac_metal.so"
+[[ "$(vice_command check --preset vicemac-standard)" == "$(printf '1920x1080\t960x544\tvicemac-standard\tfsr4-lite-rg\t2')" ]]
+[[ "$(vice_command check --vice-upscaler fsr4)" == "$expected" ]]
+[[ "$(vice_command check --vice-output 3840x2160)" == "$(printf '3840x2160\t1920x1080\tm1-max-quality\tmetalfx\t3')" ]]
+vice_command play --preset vicemac-standard --vice-crowd 0.40 --vice-traffic 0.60 --vice-draw 0.50 \
+    --vice-keymap playstation --vice-aniso 4 --hdr on --prewarm 1 --variant diagnostics
+for assignment in WINMAC_FSR4=1 WINMAC_FSR4_MODE=lite-rg WINMAC_METALFX_FG_FACTOR=2 \
+    WINMAC_CROWD_DENSITY=0.40 WINMAC_TRAFFIC_DENSITY=0.60 WINMAC_DRAW_SCALE=0.50 WINMAC_KEYMAP=playstation \
+    WINMAC_METAL_ANISOTROPY=4 WINMAC_HDR=1 WINMAC_PREWARM=1 WINMAC_METAL_STATS=1; do
+    has_vice "$assignment"
+done
+vice_command play --vice-output 3840x2160 --vice-fg off --vice-mips 0 --vice-counter 0
+for assignment in WINMAC_OUTPUT=3840x2160 WINMAC_CONSOLE=series-x WINMAC_METAL_DRAWABLE=3840x2160 \
+    WINMAC_PRESENT_MAX=3840x2160 WINMAC_METALFX_FG=0 WINMAC_FRAME_RATE=60 WINMAC_METAL_TEX_MIP_DROP=0 \
+    WINMAC_METAL_FPS_OVERLAY=0 WINMAC_FSR4=0; do
+    has_vice "$assignment"
+done
+! vice_command check --vice-crowd '2' || fail 'ViceMac accepted an invalid world setting.'
+! vice_command check --vice-scale '75' || fail 'ViceMac accepted an unsupported render percentage.'
+printf '%s\n' 'ViceMac presets, FSR fallback, overrides, and isolated launch passed.'
