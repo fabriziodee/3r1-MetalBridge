@@ -34,6 +34,10 @@ Il motore nativo offre i profili Apple Silicon **Base**, **Pro**, **Max** e **Ul
 2. Apri la cartella del rapporto dal launcher. Per le prove confrontabili trovi `evidence.json` con le misure.
 3. Invia chip, memoria, macOS, versione del motore, impostazioni e risultati dal modulo GitHub. Il modulo accetta anche altri benchmark con percorso, durata e passaggi per ripeterli. Puoi allegare il preset esportato. [Invia un benchmark](https://github.com/fabriziodee/3r1-MetalBridge/issues/new?template=benchmark.yml)
 
+MetalBridge 0.6.0 ha registrato **16,48 FPS nativi** in una prova
+confrontabile su M1 Max con il raggruppamento sperimentale dei draw attivo.
+[Misure e condizioni di prova](docs/rush-hour-1080p.md)
+
 ## Preparazione degli shader
 
 Attiva **Prepara gli shader prima di giocare** per compilare la cache prima dell’avvio. La barra mostra quanti contenitori shader VIctory ha elaborato nell’ultimo file riportato e si anima in attesa del primo conteggio. Il launcher mostra anche il tempo trascorso e da quanto manca un aggiornamento del log. Dopo un minuto di silenzio, evidenzia l’attesa.

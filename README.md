@@ -34,7 +34,8 @@ The native engine offers Apple Silicon **Base**, **Pro**, **Max**, and **Ultra**
 2. After the run, open the report folder in MetalBridge. Use `evidence.json` when the launcher confirms a comparable result.
 3. Use the benchmark issue form to share your chip, memory, OS, engine revision, settings and results. The same form accepts other benchmarks when you include the route, duration and steps to reproduce them. You can also attach an exported preset. [Submit a benchmark](https://github.com/fabriziodee/3r1-MetalBridge/issues/new?template=benchmark.yml)
 
-The [1080p measurements](docs/rush-hour-1080p.md) give the M1 Max baseline and the test conditions.
+MetalBridge 0.6.0 recorded **16.48 native FPS** in a comparable M1 Max run
+with experimental mesh draw pairing enabled. [Measurements and test conditions](docs/rush-hour-1080p.md)
 
 ## Shader preparation
 

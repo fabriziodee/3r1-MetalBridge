@@ -200,3 +200,25 @@ without route disturbances and generated the comparable evidence JSON.
 The city segment averaged 16.48 FPS and 16.39 FPS, respectively. The largest
 sampled process RSS was 9,563 MiB and 9,904 MiB, respectively. System swap
 usage stayed level and logged thermal pressure stayed nominal in both runs.
+
+### Metal 4 direct mesh draw pairs, 0.6.0
+
+The opt-in MetalBridge adaptation merges pairs of adjacent, compatible
+direct mesh draws in a depth-only pass. The Metal 4 synthetic scene produced
+an identical depth buffer with the separate and paired draws. The first
+game run stopped at the vehicle entry at second 18. The warm repeat
+completed the reference combat and the full 150 seconds with no route
+disturbances. The log reported at least 70,000 merged pairs from startup.
+
+| Complete Rush Hour run | Native FPS | City FPS | Median FPS | 1% low | Presentation intervals over 100 ms | Mean GPU time | GPU errors |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Previous comparable reference | 16.31 | 16.39 | 17.14 | 11.90 | 0 | 61.17 ms | 0 |
+| 0.6.0 warm run with pairs | 16.48 | 16.57 | 17.14 | 11.58 | 4 | 60.53 ms | 0 |
+
+Both use the same M1 Max, Series S with 1280 × 720 internal and 1920 × 1080
+output, MetalFX Temporal, SDR and zero generated frames. The largest
+sampled process RSS reached 10,572 MiB in the paired run, about 668 MiB above
+the previous reference. System swap usage stayed level and thermal pressure
+stayed nominal. The difference in mean FPS was 0.17 across these two runs.
+The switch remains opt-in.
+[Release evidence](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.0) · [BareMetalVI source](https://github.com/BareMetalVI/BareMetalVI/pull/1234)
