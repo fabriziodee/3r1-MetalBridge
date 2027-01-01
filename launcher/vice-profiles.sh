@@ -19,7 +19,7 @@ validate_vice_options() {
     case "$vice_output" in ""|1280x720|1664x936|1920x1080|2560x1440|3200x1800|3840x2160) ;; *) fail error.resolution 'Unsupported output resolution.' ;; esac
     case "$vice_scale" in ""|44|45|50|52|58|66) ;; *) fail error.scale 'Unsupported internal resolution scale.' ;; esac
     case "$vice_upscaler" in auto|metalfx|fsr4) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
-    case "$vice_fg" in auto|off|2|3) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
+    case "$vice_fg" in auto|off|2|3|4) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
     case "$vice_aniso" in ""|0|2|4|8|16) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
     case "$vice_mips" in ""|0|1|2|3) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
     case "$vice_drawable" in preset|output) ;; *) fail error.graphics 'Invalid graphics option.' ;; esac
@@ -72,6 +72,20 @@ vice_toggle() {
         on) vice_set "$1" 1 ;;
         off) vice_set "$1" 0 ;;
     esac
+}
+
+vice_bridge_dir() {
+    local installed="$1/target/metalbridge-native"
+    if [[ -s "$installed/x86_64-windows/winmac_metal.dll" && -s "$installed/x86_64-unix/winmac_metal.so" ]]; then
+        printf '%s\n' metalbridge-native
+    else
+        printf '%s\n' metal
+    fi
+}
+
+vice_has_fg4() {
+    local bridge="$1/target/$(vice_bridge_dir "$1")/x86_64-unix/winmac_metal.so"
+    [[ -s "$bridge" ]] && /usr/bin/grep -aFq 'FG factor 4 active:' "$bridge"
 }
 
 resolve_vice_profile() {
@@ -199,7 +213,7 @@ resolve_vice_profile() {
     vice_set WINMAC_METAL_DRAWABLE "$drawable"
 
     if [[ "$output" == 1920x1080 &&
-          ( "$vice_upscaler" == fsr4 || ( "$vice_upscaler" == auto && "$preset" == vicemac-standard ) ) ]]; then
+          ( "$vice_upscaler" == fsr4 || ( "$vice_upscaler" == auto && "$preset" == vicemac-standard && "$vice_fg" != 4 ) ) ]]; then
         asset_dir=$(cat "$root/target/metal-fsr4/fsr4-root" 2>/dev/null || true)
         if [[ -n "$asset_dir" && -r "$asset_dir/src/fsr41x/fsr41x_reduced_grid.h" &&
               -s "$root/target/metal-fsr4/x86_64-windows/winmac_metal.dll" &&
@@ -211,7 +225,10 @@ resolve_vice_profile() {
 
     fg=$(vice_value WINMAC_METALFX_FG_FACTOR)
     if [[ "$(vice_value WINMAC_METALFX_FG)" == 0 ]]; then fg=off; fi
-    if [[ "$vice_fg" != auto ]]; then fg=$vice_fg; fi
+    if [[ "$vice_fg" != auto ]]; then
+        fg=$vice_fg
+        vice_set WINMAC_METALFX_FG_EXPLICIT 1
+    fi
     if [[ "$fg" == off ]]; then
         vice_set WINMAC_METALFX_FG 0
         vice_set WINMAC_FRAME_RATE 60
@@ -270,6 +287,11 @@ resolve_vice_profile() {
             printf "%dx%d", width, height
         }')
     else render=auto; fi
+    if [[ "$effective_fg" == 4 && "$action" != benchmark ]]; then
+        if [[ "$effective_upscaler" != metalfx ]] || ! vice_has_fg4 "$root"; then
+            fail error.framegen4Unsupported '4x frame generation requires the matching Metal 4 bridge and MetalFX Temporal.'
+        fi
+    fi
     if [[ ! "$output" =~ ^[0-9]+x[0-9]+$ ]]; then output=auto; fi
 }
 

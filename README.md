@@ -4,7 +4,7 @@
 
 Native Metal launcher for Apple Silicon, with VIctory built in.
 
-**[Download 0.5.0 preview for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.5.0/3r1-MetalBridge-0.5.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.5.0) · [Italiano](README.it.md)
+**[Download 0.6.0 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.0/3r1-MetalBridge-0.6.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.0) · [Italiano](README.it.md)
 
 macOS 27 or later · VIctory 0.6.0 · Six interface languages
 
@@ -16,15 +16,25 @@ macOS 27 or later · VIctory 0.6.0 · Six interface languages
 
 ## Quick start
 
-1. Extract the ZIP and open **3r1 MetalBridge.app** on an Apple Silicon Mac.
+1. Extract the ZIP, move **3r1 MetalBridge.app** to **Applications**, and open it on an Apple Silicon Mac.
 2. Get the [Apple Game Porting Toolkit](https://developer.apple.com/games/game-porting-toolkit/) 4.0 beta 4 or later DMG. Choose **Install included engine** and select the DMG.
 3. Choose the executable from your game installation, then click **Check** and **Play**.
 
 **Speed** is the default. Choose Balanced, Recommended, Quality or Custom when you want to adjust performance, resolution or scaling. The launcher follows the macOS language by default and has a manual language selector.
 
-Select a prepared **ViceMac** checkout in the engine picker to use automatic Apple Silicon profiles, peripheral settings, and the Rush Hour native-FPS benchmark. See the [launcher guide](docs/macos-launcher.md#vicemac) and [native engine build](engine/README.md).
+For **MetalBridge native**, prepare the compatible ViceMac checkout, follow the engine build instructions, then select that folder in the engine picker. Choose your local game executable and click **Check** to verify the engine, resolution, upscaler and frame generation. [Launcher guide](docs/macos-launcher.md#vicemac) · [Native engine build](engine/README.md)
 
-See the [1080p measurements and upstream review](docs/rush-hour-1080p.md) for the M1 Max results and verification scope.
+## Presets and engine settings
+
+The native engine offers Apple Silicon **Base**, **Pro**, **Max**, and **Ultra** profiles and automatic selection. Use **Settings** for video, controls and peripherals, and **All engine parameters** to find and override engine switches. **Preset Library** saves named copies and imports or exports portable JSON. [Community presets](presets/community/)
+
+## Share a Rush Hour result
+
+1. Select the rebuilt native engine. Set **Rush Hour standard**, **150 s**, and **1080p**. Verify 1280 × 720 internal, MetalFX Temporal, SDR and frame generation off.
+2. After the run, open the report folder in MetalBridge. Use `evidence.json` when the launcher confirms a comparable result.
+3. Use the benchmark issue form to share your chip, memory, OS, engine revision, settings and results. The same form accepts other benchmarks when you include the route, duration and steps to reproduce them. You can also attach an exported preset. [Submit a benchmark](https://github.com/fabriziodee/3r1-MetalBridge/issues/new?template=benchmark.yml)
+
+The [1080p measurements](docs/rush-hour-1080p.md) give the M1 Max baseline and the test conditions.
 
 ## Shader preparation
 

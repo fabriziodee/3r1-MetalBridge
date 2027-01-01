@@ -177,6 +177,15 @@ for setting in WINMAC_HOST_PADS=1 WINMAC_XINPUT_SLOT=3 WINMAC_HOST_KEYS=1 WINMAC
 done
 has_vice BRIDGE_DIR=metal
 cp -R "$vice/target/metal" "$vice/target/metalbridge-native"
+! vice_command check --vice-fg 4 || fail '4x was accepted on a bridge that lacks it.'
+printf '%s\n' 'FG factor 4 active:' >> "$vice/target/metalbridge-native/x86_64-unix/winmac_metal.so"
+preview=$(vice_command inspect --preset vicemac-standard --vice-fg 4)
+grep -qFx "$(printf '1920x1080\t960x544\tvicemac-standard\tmetalfx\t4')" <<< "$preview"
+grep -qFx 'METALBRIDGE_VICE_FG4=1' <<< "$preview"
+grep -qFx 'WINMAC_METALFX_FG_FACTOR=4' <<< "$preview"
+grep -qFx 'WINMAC_METALFX_FG_EXPLICIT=1' <<< "$preview"
+! vice_command check --preset vicemac-standard --vice-upscaler fsr4 --vice-fg 4 || fail '4x was accepted with the separate FSR 4 bridge.'
+! vice_command check --vice-fg 6 || fail 'A factor the engine does not support was accepted.'
 vice_command play --preset silicon-max
 has_vice BRIDGE_DIR=metalbridge-native
 vice_command play --preset vicemac-standard
@@ -192,15 +201,20 @@ import os
 import sys
 from pathlib import Path
 
-assert sys.argv[1] == "scene"
-assert Path(sys.argv[2]).name == "rush-short-v1.json"
+if sys.argv[1] == "--help":
+    print("scene or rush-hour")
+    sys.exit(0)
+assert sys.argv[1] in ("scene", "rush-hour")
+standard = sys.argv[1] == "rush-hour"
+if not standard:
+    assert Path(sys.argv[2]).name == "rush-short-v1.json"
 assert "--lock-display" in sys.argv and "--unsigned" not in sys.argv
 assert sys.argv[sys.argv.index("--frame-rate") + 1] == "60"
 assert Path(sys.argv[sys.argv.index("--exe") + 1]).name == "Test Game.exe"
 output = Path(os.environ["HOME"], "benchmark-output").read_text().strip()
 expected = {
     "WINMAC_OUTPUT": output, "WINMAC_METAL_DRAWABLE": "1272x686",
-    "WINMAC_UPSCALER_MODE": "58%" if output == "1920x1080" else "45%",
+    "WINMAC_UPSCALER_MODE": ("quality" if standard else "58%") if output == "1920x1080" else "45%",
     "WINMAC_HDR": "0", "WINMAC_METALFX_FG": "0", "WINMAC_FSR4": "0",
     "WINMAC_FIDELITYFX_METALFX": "temporal", "WINMAC_UPSCALER": "metalfx",
     "WINMAC_CONSOLE": "series-s", "RAYS": "0", "WINMAC_METAL_ANISOTROPY": "4",
@@ -219,6 +233,9 @@ for output in 1280x720 1920x1080 3200x1800; do
     printf '%s\n' "$output" > "$root/benchmark-output"
     grep -qF 'Benchmark reached the fixture.' <<< "$(vice_command benchmark --switches-file "$switches" --vice-aniso 4 --benchmark-output "$output")"
 done
+printf '%s\n' 1920x1080 > "$root/benchmark-output"
+mv "$scene_dir/rush-short-v1.json.sig" "$scene_dir/fixture.sig"
+grep -qF 'Benchmark reached the fixture.' <<< "$(vice_command benchmark --benchmark-route standard --switches-file "$switches" --vice-aniso 4 --benchmark-output 1920x1080)"
 
 printf '%s\n' 'VICTORY_OUTPUT=1280x720' 'VICTORY_FFX_SCALE=0.5' > "$switches"
 preview=$(bash "$driver" inspect "$root" "$game" controller --switches-file "$switches")

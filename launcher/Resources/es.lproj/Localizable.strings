@@ -116,6 +116,7 @@
 "error.balancedProfile" = "Falta el perfil Equilibrado en el motor.";
 "error.recommendedProfile" = "Falta la configuración Recomendada en el motor.";
 "error.framegenUnsupported" = "El motor seleccionado no admite la generación de fotogramas.";
+"error.framegen4Unsupported" = "La generación 4× requiere un puente Metal 4 compatible y MetalFX temporal.";
 "engine.install" = "Instalar motor incluido";
 "engine.use" = "Usar motor incluido";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
@@ -171,7 +172,8 @@
 "error.switchesFile" = "El archivo de ajustes avanzados no es válido o no se puede leer.";
 "vice.frameBudget" = "Tiempo de renderizado P95 %@ ms · margen para 60 FPS %@ ms";
 "benchmark.run" = "Rush Hour";
-"benchmark.help" = "Mide 60 segundos en la ciudad a 720p SDR con la generación de cuadros desactivada.";
+"benchmark.route" = "Ruta de Rush Hour";
+"benchmark.help" = "Ejecuta la ruta seleccionada en SDR y sin generación de cuadros.";
 "benchmark.result" = "Resultado";
 "benchmark.preparing" = "Preparando Rush Hour…";
 "benchmark.loading" = "Cargando la escena…";
@@ -179,7 +181,7 @@
 "benchmark.score" = "%@ FPS nativos · GPU %@ ms";
 "benchmark.fps" = "%@ FPS nativos";
 "benchmark.disturbed" = "%@ FPS nativos · recorrido alterado";
-"error.benchmarkUnavailable" = "Hace falta la escena firmada Rush Hour y un ejecutor ViceMac compatible.";
+"error.benchmarkUnavailable" = "Elige un motor compatible con la ruta seleccionada. La prueba de 60 segundos también requiere la escena firmada.";
 "error.benchmarkFailed" = "Rush Hour no produjo un resultado válido. Consulta Detalles.";
 
 "preset.silicon-auto.name" = "Apple Silicon automático";
@@ -202,3 +204,20 @@
 "preset.silicon-max.name" = "Apple Silicon Max";
 "preset.silicon-ultra.name" = "Apple Silicon Ultra";
 "peripherals.xinputSlot" = "Ranura del mando en Wine";
+"dashboard.settings" = "Ajustes";
+"dashboard.graphics" = "Gráficos";
+"dashboard.controls" = "Controles";
+"dashboard.tools" = "Herramientas";
+"dashboard.customProfile" = "Perfil personalizado";
+
+"library.title" = "Biblioteca de perfiles";
+"library.name" = "Nombre del perfil";
+"library.save" = "Guardar configuración actual";
+"library.import" = "Importar JSON…";
+"library.export" = "Exportar JSON…";
+"library.remove" = "Eliminar";
+"library.apply" = "Aplicar";
+"library.fileError" = "No se pudo abrir o guardar el perfil";
+"library.parameters" = "Parámetros";
+"library.engineMismatch" = "Selecciona el motor correspondiente para aplicar este perfil.";
+"library.community" = "Ver perfiles de la comunidad";

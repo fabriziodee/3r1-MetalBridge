@@ -116,6 +116,7 @@
 "error.balancedProfile" = "In der Engine fehlt das Profil „Ausgewogen“.";
 "error.recommendedProfile" = "In der Engine fehlt die empfohlene Konfiguration.";
 "error.framegenUnsupported" = "Die gewählte Engine unterstützt keine Frame-Generierung.";
+"error.framegen4Unsupported" = "4× Frame Generation benötigt eine kompatible Metal-4-Bridge und MetalFX Temporal.";
 "engine.install" = "Mitgelieferte Engine installieren";
 "engine.use" = "Mitgelieferte Engine verwenden";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
@@ -171,7 +172,8 @@
 "error.switchesFile" = "Die Datei für erweiterte Einstellungen ist ungültig oder nicht lesbar.";
 "vice.frameBudget" = "Renderzeit P95 %@ ms · Zeitrahmen für 60 FPS %@ ms";
 "benchmark.run" = "Rush Hour";
-"benchmark.help" = "Misst 60 Sekunden in der Stadt bei 720p SDR ohne Frame-Generierung.";
+"benchmark.route" = "Rush-Hour-Strecke";
+"benchmark.help" = "Führt die gewählte Strecke in SDR ohne Frame-Generierung aus.";
 "benchmark.result" = "Ergebnis";
 "benchmark.preparing" = "Rush Hour wird vorbereitet…";
 "benchmark.loading" = "Die Szene wird geladen…";
@@ -179,7 +181,7 @@
 "benchmark.score" = "%@ native FPS · GPU %@ ms";
 "benchmark.fps" = "%@ native FPS";
 "benchmark.disturbed" = "%@ native FPS · Strecke gestört";
-"error.benchmarkUnavailable" = "Die signierte Szene Rush Hour und ein kompatibler ViceMac-Benchmark sind erforderlich.";
+"error.benchmarkUnavailable" = "Wähle eine Engine für die gewählte Rush-Hour-Strecke. Der 60-Sekunden-Test erfordert auch die signierte Szene.";
 "error.benchmarkFailed" = "Rush Hour lieferte kein gültiges Ergebnis. Siehe Details.";
 
 "preset.silicon-auto.name" = "Apple Silicon automatisch";
@@ -202,3 +204,20 @@
 "preset.silicon-max.name" = "Apple Silicon Max";
 "preset.silicon-ultra.name" = "Apple Silicon Ultra";
 "peripherals.xinputSlot" = "Wine-Controller-Steckplatz";
+"dashboard.settings" = "Einstellungen";
+"dashboard.graphics" = "Grafik";
+"dashboard.controls" = "Steuerung";
+"dashboard.tools" = "Werkzeuge";
+"dashboard.customProfile" = "Eigenes Profil";
+
+"library.title" = "Profilbibliothek";
+"library.name" = "Profilname";
+"library.save" = "Aktuelle Einstellungen speichern";
+"library.import" = "JSON importieren…";
+"library.export" = "JSON exportieren…";
+"library.remove" = "Entfernen";
+"library.apply" = "Anwenden";
+"library.fileError" = "Profil konnte nicht geöffnet oder gespeichert werden";
+"library.parameters" = "Parameter";
+"library.engineMismatch" = "Wähle die passende Engine aus, um dieses Profil anzuwenden.";
+"library.community" = "Community-Profile ansehen";

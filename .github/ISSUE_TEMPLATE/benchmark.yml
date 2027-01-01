@@ -1,0 +1,39 @@
+name: Benchmark result
+description: Share a Rush Hour result or another reproducible MetalBridge benchmark.
+title: "[Benchmark] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Launcher release and engine revision
+      placeholder: "MetalBridge 0.6.0, engine revision and local changes"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Mac, chip, GPU cores, unified memory and macOS version
+      placeholder: "MacBook Pro, M1 Max 32 GPU cores, 32 GB, macOS 27.3"
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Benchmark route and graphics settings
+      description: Include duration, internal and output resolutions, SDR or HDR, upscaler, native/FG mode, lighting, preset and any engine overrides.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Result and shareable evidence
+      description: Report mean FPS, median, 1% low, GPU time and errors, and route deviations. Paste the contents of evidence.json in a code block when the launcher provides it. Share sanitized figures for other benchmarks.
+    validations:
+      required: true
+  - type: checkboxes
+    id: content
+    attributes:
+      label: Submission
+      options:
+        - label: I have removed personal paths, save data, game files and credentials from the submission.
+          required: true

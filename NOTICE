@@ -1,10 +1,50 @@
 3r1 MetalBridge supports the separately installed ViceMac engine by Dhwaj1108:
 https://github.com/Dhwaj1108/ViceMac
 
+The optional 4x frame-generation presenter adapts the GPL-3.0-or-later
+ViceMac work at 67c6c2ddc8984810679bd9c7ba7d842a17d18ff1.
+
 Contains code from WinMac by sahib453 and the WinMac contributors
 https://github.com/sahib453/WinMac
+
+The Metal bridge adapts texture heap hint invalidation from Florida Driving Sim
+by RobinWithoutBatman and the Florida Driving Sim contributors, GPL-3.0-or-later.
+Source: scripts/build/metal-bridge-upload.sh, v1.6.6
+(2c6688d6abfc7b41cd0ea352f41a8d9e0933d2d6).
+https://codeberg.org/RobinWithoutBatman/florida-driving-sim
 
 The M1 Max Quality profile comes from ViceMac's
 tools/macos/sets/m1-max-quality.txt. The launcher delegates to the local
 ViceMac checkout's Rosetta launch script, engine and Metal bridge.
 The VIctory component has its own notices under launcher/vendor/victory/.
+
+Rush Hour controller (GPL-3.0-or-later)
+---------------------------------------
+The built-in full-length route in crates/winmac-loader/src/scene/standard.rs
+and scene/standard/ is adapted from VODKA by Mathias Haugsbø and the VODKA
+contributors, crates/larp-loader/src/rush/rush_hour.rs and its submodules,
+at 033ef6b840d8aa7b7f4bbc51ce8249a813440352. The Rust scene player reuses
+its native calls, timed phases and validation. VODKA's route is in turn
+adapted from PengVIn (786830e6). Copyright the PengVIn contributors.
+https://github.com/mathiash98/vodka-macos/tree/033ef6b840d8aa7b7f4bbc51ce8249a813440352
+
+The inventory-confirmed charge inputs in scene/standard/pursuit.rs adapt the
+controller in crates/victory-loader/src/rush/rush_hour/pursuit.rs from
+ZverDVD by Animacustoms and contributors (fa7b336, GPL-3.0-or-later).
+https://github.com/Animacustoms/ZverDVD/tree/fa7b336
+
+The carried-sidearm fallback identifies the Fairview Kalinga .50 as documented
+by esurfing-BYG in the Kerosene inventory investigation.
+https://github.com/ACDevkit/Kerosene/issues/432
+
+The ordinary item transaction's slot replacement option follows the behaviour
+documented in research/weapons/NOTES.md by ACDevkit and the Kerosene
+contributors (fef54a72d5512cf4863bdad02caeb993939c16a6, MIT).
+https://github.com/ACDevkit/Kerosene/blob/fef54a72d5512cf4863bdad02caeb993939c16a6/research/weapons/NOTES.md
+
+The mesh draw-pair table adapts BareMetalVI pull request 1234 by macos-rmxkw
+and the BareMetalVI contributors (b560927493a16b2d58476ec8d3424795628f1777,
+GPL-3.0). Their implementation follows ZverDVD's mesh draw merging by
+Animacustoms and contributors. MetalBridge translates the table to its
+Metal 4 command stream and uses it for eligible direct depth-only mesh pairs.
+https://github.com/BareMetalVI/BareMetalVI/pull/1234

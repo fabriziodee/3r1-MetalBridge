@@ -109,6 +109,7 @@ struct Settings: Codable {
     private var victoryOverrides: [String: String]?
     private var peripheralOptions: PeripheralOptions?
     private var selectedBenchmarkOutput: String?
+    private var selectedBenchmarkRoute: String?
 
     var peripherals: PeripheralOptions {
         get { peripheralOptions ?? PeripheralOptions() }
@@ -118,6 +119,11 @@ struct Settings: Codable {
     var benchmarkOutput: String {
         get { selectedBenchmarkOutput ?? "1920x1080" }
         set { selectedBenchmarkOutput = newValue }
+    }
+
+    var benchmarkRoute: String {
+        get { selectedBenchmarkRoute ?? "standard" }
+        set { selectedBenchmarkRoute = newValue }
     }
 
     var viceMac: ViceMacOptions {
@@ -170,6 +176,18 @@ struct Settings: Codable {
     var benchmarkOverrides: [String: String] { viceMacOverrides?[.m1MaxNative] ?? [:] }
 
     var activePreset: Preset { usesViceMac ? viceMac.preset : (preset.isViceMac ? .speed : preset) }
+    var hasCustomViceMacProfile: Bool {
+        guard usesViceMac else { return false }
+        var defaults = ViceMacOptions()
+        defaults.preset = activePreset
+        let current = viceMac
+        return current.output != defaults.output || current.scale != defaults.scale
+            || current.upscaler != defaults.upscaler || current.framegen != defaults.framegen
+            || current.hdr != defaults.hdr || current.aniso != defaults.aniso
+            || current.crowd != defaults.crowd || current.traffic != defaults.traffic
+            || current.draw != defaults.draw || current.mips != defaults.mips
+            || current.drawable != defaults.drawable || !engineOverrides.isEmpty
+    }
     var availablePresets: [Preset] {
         Preset.allCases.filter { $0.isViceMac == usesViceMac }
     }
@@ -203,6 +221,15 @@ struct ProfilePreview: Equatable {
 }
 
 final class Launcher: ObservableObject {
+    private static let presetStorageKey = "launcher-saved-presets"
+    @Published var savedPresets: [LaunchPreset] {
+        didSet {
+            if let data = try? JSONEncoder().encode(savedPresets) {
+                UserDefaults.standard.set(data, forKey: Self.presetStorageKey)
+            }
+        }
+    }
+
     @Published var settings: Settings {
         didSet {
             if let data = try? JSONEncoder().encode(settings) {
@@ -220,6 +247,7 @@ final class Launcher: ObservableObject {
     @Published var showDetails = false
     @Published private(set) var profile: ProfilePreview?
     @Published private(set) var resolvedLaunch: [String: String] = [:]
+    @Published private(set) var viceMacFG4 = false
     @Published private(set) var everyLine = ""
     @Published private(set) var status = LocalizedMessage("status.selectPaths")
     @Published private(set) var shaderPreparation: ShaderPreparation?
@@ -249,6 +277,8 @@ final class Launcher: ObservableObject {
     init() {
         let data = UserDefaults.standard.data(forKey: "launcher-settings")
         settings = data.flatMap { try? JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        let presets = UserDefaults.standard.data(forKey: Self.presetStorageKey)
+        savedPresets = presets.flatMap { try? JSONDecoder().decode([LaunchPreset].self, from: $0) } ?? []
         status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
     }
 
@@ -305,6 +335,7 @@ final class Launcher: ObservableObject {
         guard let script, !settings.engine.isEmpty else {
             profile = nil
             resolvedLaunch = [:]
+            viceMacFG4 = false
             return
         }
         let revision = previewRevision
@@ -345,11 +376,13 @@ final class Launcher: ObservableObject {
                 }
             } catch {}
             let preview = result
+            let quad = resolved.removeValue(forKey: "METALBRIDGE_VICE_FG4") == "1"
             let launch = resolved
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.previewRevision == revision else { return }
                 self.profile = preview
                 self.resolvedLaunch = launch
+                self.viceMacFG4 = quad
             }
         }
     }
@@ -364,7 +397,7 @@ final class Launcher: ObservableObject {
     func runBenchmark() {
         guard settings.usesViceMac else { return }
         run(.benchmark, arguments: ["benchmark", settings.engine, settings.game, "controller",
-                                     "--benchmark-output", settings.benchmarkOutput],
+                                     "--benchmark-output", settings.benchmarkOutput, "--benchmark-route", settings.benchmarkRoute],
             switches: settings.benchmarkOverrides, canSkip: false)
     }
 
@@ -635,7 +668,7 @@ struct MetalBridgeApp: App {
         Window("3r1 MetalBridge", id: "launcher") {
             LauncherView()
         }
-        .defaultSize(width: 940, height: 720)
+        .defaultSize(width: 990, height: 725)
         .windowResizability(.contentMinSize)
     }
 }

@@ -60,6 +60,14 @@ Each profile is also selectable directly. All four start at 1080p SDR with frame
 Base uses the 16 GB memory set. Pro and Max render at 58 percent. Ultra renders at 66 percent.
 The Max preset can use the measured 1080p tile table on M1 Max.
 
+Open **Preset Library** to give the current settings a name and keep a copy
+independently of the built-in profile. Select a saved profile and click **Apply**
+with the matching engine selected. **Export JSON** produces a portable profile
+with graphics, input options and supported tuning parameters. Paths to the
+engine, game and local controls are excluded. Imported JSON adds a profile to
+the list, and you can review it before applying it.
+[Community presets](../presets/community/)
+
 In **Advanced settings → Peripherals**, choose how the engine uses paired controllers, keyboard,
 mouse look, native DualSense, Wine vibration, and the Mac's current audio output. These choices
 are shared across graphics presets. Use **Wine controller slot** to make one of the four Wine
@@ -76,19 +84,20 @@ the checkout's own app for setup, controller bindings and other engine settings 
 
 ### Rush Hour
 
-**Rush Hour** runs the signed 60-second city scene at the selected 720p, 1080p, or 1800p SDR
-output with MetalFX temporal and frame generation off. It uses the M1 Max Native FPS preset and that
-preset's advanced overrides, with the benchmark display mode and frame cap fixed
-for comparison. The runner applies the display choices to a private copy of the
-saved settings. It reports native FPS and GPU time and keeps the result under
-`~/Library/Application Support/3r1 MetalBridge/Benchmarks`.
+Choose **150 s** for the built-in Rush Hour standard route. It covers travel on foot,
+city traffic and a highway escape. At **1080p**, MetalBridge uses 1280 × 720 internal
+rendering. Choose **60 s** for the signed Rush Hour Short scene installed in
+`~/Library/Application Support/WinMac/Scenes`.
 
-The patched engine writes `evidence.json` alongside a comparable, signed SDR run when it can
-confirm MetalFX dimensions and zero generated frames from the log. It includes measured FPS,
-GPU time, and general hardware details. Share that file when asking another tester to reproduce a result.
+Both options use SDR, MetalFX Temporal, zero generated frames and a 60 FPS cap.
+The launcher uses the M1 Max Native FPS preset and its advanced overrides. The
+runner applies display settings to a private copy of the saves and keeps the result
+under `~/Library/Application Support/3r1 MetalBridge/Benchmarks`.
 
-The button needs a ViceMac checkout with the benchmark runner and the signed local
-scene `rush-short-v1.json` in `~/Library/Application Support/WinMac/Scenes`.
+The standard route requires the patched engine in [the native engine build](../engine/README.md).
+The runner reports missed actions and route deviations. Comparable runs can include
+`evidence.json` with native frame timing and general hardware details when the log
+confirms the rendered dimensions, SDR and zero generated frames.
 
 ### All engine parameters
 

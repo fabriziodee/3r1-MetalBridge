@@ -116,6 +116,7 @@
 "error.balancedProfile" = "The engine is missing the Balanced profile.";
 "error.recommendedProfile" = "The engine is missing the Recommended configuration.";
 "error.framegenUnsupported" = "The selected engine does not support frame generation.";
+"error.framegen4Unsupported" = "4× frame generation requires a compatible Metal 4 bridge and MetalFX Temporal.";
 "engine.install" = "Install included engine";
 "engine.use" = "Use included engine";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
@@ -171,7 +172,8 @@
 "error.switchesFile" = "The advanced settings file is invalid or unreadable.";
 "vice.frameBudget" = "Rendered frame time P95 %@ ms · 60 FPS budget %@ ms";
 "benchmark.run" = "Rush Hour";
-"benchmark.help" = "Run the 60-second city benchmark at 720p SDR with frame generation off.";
+"benchmark.route" = "Rush Hour route";
+"benchmark.help" = "Run the selected route in SDR with frame generation off.";
 "benchmark.result" = "Result";
 "benchmark.preparing" = "Preparing Rush Hour…";
 "benchmark.loading" = "Loading the benchmark scene…";
@@ -179,7 +181,7 @@
 "benchmark.score" = "%@ native FPS · GPU %@ ms";
 "benchmark.fps" = "%@ native FPS";
 "benchmark.disturbed" = "%@ native FPS · route disturbed";
-"error.benchmarkUnavailable" = "Install the signed Rush Hour scene and a compatible ViceMac benchmark runner.";
+"error.benchmarkUnavailable" = "Choose an engine that supports the selected Rush Hour route. The 60-second run also needs the signed scene.";
 "error.benchmarkFailed" = "Rush Hour did not produce a valid score. See Details.";
 
 "preset.silicon-auto.name" = "Automatic Apple Silicon";
@@ -202,3 +204,20 @@
 "preset.silicon-max.name" = "Apple Silicon Max";
 "preset.silicon-ultra.name" = "Apple Silicon Ultra";
 "peripherals.xinputSlot" = "Wine controller slot";
+"dashboard.settings" = "Settings";
+"dashboard.graphics" = "Graphics";
+"dashboard.controls" = "Controls";
+"dashboard.tools" = "Tools";
+"dashboard.customProfile" = "Custom profile";
+
+"library.title" = "Preset Library";
+"library.name" = "Preset name";
+"library.save" = "Save Current";
+"library.import" = "Import JSON…";
+"library.export" = "Export JSON…";
+"library.remove" = "Remove";
+"library.apply" = "Apply";
+"library.fileError" = "Could not open or save the preset";
+"library.parameters" = "Parameters";
+"library.engineMismatch" = "Select the matching engine to apply this preset.";
+"library.community" = "Browse community presets";

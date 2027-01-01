@@ -49,6 +49,7 @@ vice_rumble=auto
 vice_audio=auto
 vice_controls=''
 benchmark_output=1280x720
+benchmark_route=short
 while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 ]] || fail error.optionValue "Missing value for $1." "$1"
     case "$1" in
@@ -85,15 +86,21 @@ while [[ $# -gt 0 ]]; do
         --vice-audio) vice_audio=$2 ;;
         --vice-controls) vice_controls=$2 ;;
         --benchmark-output) benchmark_output=$2 ;;
+        --benchmark-route) benchmark_route=$2 ;;
         *) fail error.unknownOption "Unknown option: $1" "$1" ;;
     esac
     shift 2
 done
 if [[ "$action" == benchmark ]]; then
     preset=m1-max-native
+    case "$benchmark_route" in short|standard) ;; *) fail error.benchmarkUnavailable 'Unknown Rush Hour route.' ;; esac
     case "$benchmark_output" in
         1280x720) benchmark_scale=45%; benchmark_present=1920x1080 ;;
-        1920x1080) benchmark_scale=58%; benchmark_present=1920x1080 ;;
+        1920x1080)
+            benchmark_scale=58%
+            [[ "$benchmark_route" != standard ]] || benchmark_scale=quality
+            benchmark_present=1920x1080
+            ;;
         3200x1800) benchmark_scale=45%; benchmark_present=3200x1800 ;;
         *) fail error.resolution 'Unsupported benchmark resolution.' ;;
     esac
@@ -141,6 +148,7 @@ if [[ "$action" == describe || "$action" == inspect ]]; then
     if [[ "$action" == inspect ]]; then
         if [[ "$vice_mode" == 1 ]]; then
             show_engine_switches RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info "${vice_graphics[@]}"
+            if vice_has_fg4 "$engine"; then printf '%s\n' 'METALBRIDGE_VICE_FG4=1'; fi
         else
             show_engine_switches VICTORY_GPU=metal "VICTORY_MOUSE=$mouse" \
                 "ZV_TRANSLATE_AHEAD=$prewarm" "ZV_TRANSLATE_JOBS=$jobs" "${graphics[@]}"
@@ -163,12 +171,7 @@ windows_game="Z:${game//\//\\}"
 
 if [[ "$vice_mode" == 1 ]]; then
     vice_wine="$engine/target/wine-cx/bin"
-    bridge_dir=metal
-    installed_bridge="$engine/target/metalbridge-native"
-    if [[ -s "$installed_bridge/x86_64-windows/winmac_metal.dll" &&
-          -s "$installed_bridge/x86_64-unix/winmac_metal.so" ]]; then
-        bridge_dir=metalbridge-native
-    fi
+    bridge_dir=$(vice_bridge_dir "$engine")
     vice_bridge="$engine/target/$bridge_dir"
     source_engine="$engine/target/x86_64-pc-windows-gnullvm/release/winmac.exe"
     [[ -x "$vice_wine/wine" && -x "$vice_wine/wineserver" &&
@@ -199,8 +202,17 @@ if [[ "$vice_mode" == 1 ]]; then
         runner="$engine/tools/macos/benchmark.py"
         scene="$HOME/Library/Application Support/WinMac/Scenes/rush-short-v1.json"
         report_dir="$HOME/Library/Application Support/3r1 MetalBridge/Benchmarks"
-        [[ -r "$runner" && -r "$scene" && -r "$scene.sig" ]] ||
-            fail error.benchmarkUnavailable 'Rush Hour needs the benchmark runner and the locally installed signed scene.'
+        [[ -r "$runner" ]] || fail error.benchmarkUnavailable 'Rush Hour needs a compatible benchmark runner.'
+        bench_course=(rush-hour)
+        if [[ "$benchmark_route" == short ]]; then
+            [[ -r "$scene" && -r "$scene.sig" ]] ||
+                fail error.benchmarkUnavailable 'Rush Hour Short needs the locally installed signed scene.'
+            bench_course=(scene "$scene")
+        else
+            help=$(/usr/bin/python3 "$runner" --help)
+            [[ "$help" == *rush-hour* ]] ||
+                fail error.benchmarkUnavailable 'Rush Hour Standard needs the updated MetalBridge engine.'
+        fi
         bench_graphics=()
         for entry in "${vice_graphics[@]}"; do
             case "$entry" in
@@ -216,7 +228,7 @@ if [[ "$vice_mode" == 1 ]]; then
             WINMAC_PRESENT_MAX="$benchmark_present" WINMAC_METAL_DRAWABLE=1272x686 WINMAC_CONSOLE=series-s \
             WINMAC_HDR=0 WINMAC_METALFX_FG=0 WINMAC_FSR4=0 WINMAC_UPSCALER=metalfx \
             WINMAC_FIDELITYFX_METALFX=temporal WINMAC_BENCHMARK_DIR="$report_dir" \
-            /usr/bin/python3 -u "$runner" scene "$scene" --from-env --lock-display --frame-rate 60 \
+            /usr/bin/python3 -u "$runner" "${bench_course[@]}" --from-env --lock-display --frame-rate 60 \
             --name "MetalBridge" --exe "$game"; then
             fail error.benchmarkFailed 'Rush Hour did not produce a valid score. See the run details.'
         fi

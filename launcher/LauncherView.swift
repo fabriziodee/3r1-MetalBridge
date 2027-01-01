@@ -35,71 +35,150 @@ private struct ViceMacLiveStatus: View {
 
 struct LauncherView: View {
     @StateObject private var launcher = Launcher()
-    private let accent = Color(red: 0.39, green: 0.87, blue: 0.76)
-    private let deep = Color(red: 0.045, green: 0.09, blue: 0.10)
+    @State private var settingsPage = SettingsPage.graphics
+    @State private var openExpertAfterSettings = false
+    @State private var showPresetLibrary = false
+    private let accent = Color(red: 0.47, green: 0.92, blue: 0.83)
+    private let deep = Color(red: 0.035, green: 0.09, blue: 0.11)
+    private let background = Color(red: 0.052, green: 0.068, blue: 0.083)
+    private let surface = Color(red: 0.083, green: 0.105, blue: 0.123)
+    private static let bridgeArtwork = Bundle.main.url(forResource: "BridgeAtNight", withExtension: "png")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    private enum SettingsPage: String, CaseIterable {
+        case graphics, controls, tools
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 18) {
+                    navigation
                     hero
-                    HStack(alignment: .top, spacing: 22) {
-                        presets.frame(width: 248)
-                        setup.frame(maxWidth: .infinity, alignment: .leading)
+                    launchActions
+                    HStack(alignment: .top, spacing: 16) {
+                        setup
+                        presetPanel.frame(width: 300)
                     }
                 }
-                .padding(24)
+                .frame(maxWidth: 1110)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 22)
+                .frame(maxWidth: .infinity)
             }
             Divider()
-            footer.padding(.horizontal, 24).padding(.vertical, 16)
+            footer
+                .frame(maxWidth: 1110)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
+                .background(surface.opacity(0.65))
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .frame(minWidth: 850, minHeight: 700)
+        .background(background)
+        .frame(minWidth: 840, minHeight: 680)
+        .preferredColorScheme(.dark)
+        .tint(accent)
         .onAppear { launcher.refreshProfile() }
         .environment(\.locale, Locale(identifier: launcher.language))
-        .sheet(isPresented: $launcher.showAdvanced) {
+        .sheet(isPresented: $launcher.showAdvanced, onDismiss: {
+            if openExpertAfterSettings {
+                openExpertAfterSettings = false
+                launcher.showEngineSwitches = true
+            }
+        }) {
             if launcher.settings.usesViceMac { viceMacSheet } else { advancedSheet }
         }
         .sheet(isPresented: $launcher.showDetails) { detailsSheet }
         .sheet(isPresented: $launcher.showEngineSwitches) { EngineSwitchEditor(launcher: launcher) }
+        .sheet(isPresented: $showPresetLibrary) { PresetLibrary(launcher: launcher) }
+    }
+
+    private var navigation: some View {
+        HStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().interpolation(.high)
+                .frame(width: 30, height: 30)
+                .accessibilityHidden(true)
+            Text("MetalBridge").font(.system(size: 16, weight: .semibold))
+            Spacer()
+            Picker(t("language.title"), selection: $launcher.preferredLanguage) {
+                Text(t("language.system")).tag(LanguageCatalog.system)
+                ForEach(LanguageCatalog.supported, id: \.self) { language in
+                    Text(LanguageCatalog.nativeName(language)).tag(language)
+                }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel(t("language.title"))
+            Button { launcher.showAdvanced = true } label: {
+                Label(t("dashboard.settings"), systemImage: "gearshape")
+            }
+            .disabled(launcher.busy)
+            .keyboardShortcut(",", modifiers: .command)
+        }
+        .controlSize(.small)
     }
 
     private var hero: some View {
-        HStack(spacing: 20) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("3r1 MetalBridge")
-                    .font(.system(size: 36, weight: .semibold)).tracking(-1.6)
-                    .foregroundStyle(.white)
-                    .accessibilityAddTraits(.isHeader)
-                Label(t("hero.metal"), systemImage: "cpu")
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 7) {
+                Label(rendererLabel, systemImage: "cpu")
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(accent)
+                Text(launcher.settings.hasCustomViceMacProfile ? t("dashboard.customProfile") :
+                     presetName(launcher.settings.activePreset))
+                    .font(.system(size: 33, weight: .semibold)).tracking(-1.1)
+                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .accessibilityAddTraits(.isHeader)
             }
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                signal(t("hero.render"), sizeText(launcher.profile?.render))
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(accent.opacity(0.65))
-                    .padding(.horizontal, 16)
-                signal(t("video.output"), sizeText(launcher.profile?.output))
+            HStack(alignment: .top, spacing: 22) {
+                signal(t("hero.render"), sizeText(launcher.profile?.render), symbol: "square.dashed")
+                signal(t("video.output"), sizeText(launcher.profile?.output), symbol: "display")
+                if let profile = launcher.profile, let fg = profile.frameGeneration {
+                    signal(t("advanced.framegen"), fg == "off" ? t("option.off") : "\(fg)×", symbol: "square.stack.3d.up")
+                }
             }
-            .padding(.vertical, 15).padding(.horizontal, 19)
-            .background(.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 13))
+            .padding(.vertical, 11)
+            .padding(.horizontal, 13)
+            .background(.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 12))
         }
-        .padding(24)
+        .padding(.horizontal, 26)
+        .padding(.vertical, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.white)
         .background {
-            RoundedRectangle(cornerRadius: 19)
-                .fill(LinearGradient(colors: [deep, Color(red: 0.06, green: 0.24, blue: 0.24)],
-                                     startPoint: .bottomLeading, endPoint: .topTrailing))
+            GeometryReader { proxy in
+                ZStack {
+                    LinearGradient(colors: [deep, Color(red: 0.08, green: 0.22, blue: 0.25)],
+                                   startPoint: .leading, endPoint: .trailing)
+                    if let artwork = Self.bridgeArtwork {
+                        Image(nsImage: artwork)
+                            .resizable().scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .clipped()
+                    }
+                    LinearGradient(stops: [
+                        .init(color: background.opacity(0.96), location: 0),
+                        .init(color: background.opacity(0.82), location: 0.40),
+                        .init(color: background.opacity(0.10), location: 1)
+                    ], startPoint: .leading, endPoint: .trailing)
+                }
+                .accessibilityHidden(true)
+            }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18).strokeBorder(accent.opacity(0.20))
+        }
+        // The scaled artwork can extend outside the banner's visual bounds.
+        .allowsHitTesting(false)
     }
 
-    private func signal(_ label: String, _ value: String) -> some View {
+    private func signal(_ label: String, _ value: String, symbol: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.caption).foregroundStyle(.white.opacity(0.7))
+            Label(label, systemImage: symbol).font(.caption).foregroundStyle(.white.opacity(0.77))
             Text(value).font(.system(size: 16, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white).monospacedDigit()
+                .foregroundStyle(.white).monospacedDigit().lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
@@ -108,148 +187,147 @@ struct LauncherView: View {
         size?.replacingOccurrences(of: "x", with: " × ") ?? "—"
     }
 
-    private var presets: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private var rendererLabel: String {
+        guard launcher.settings.usesViceMac else { return t("hero.metal") }
+        guard let upscaler = launcher.profile?.upscaler else { return "ViceMac" }
+        let name = switch upscaler {
+        case "metalfx": t("vice.metalfx")
+        case "spatial": "MetalFX Spatial"
+        case "fsr4-lite-rg": "FSR 4 Lite-RG"
+        default: upscaler
+        }
+        return "ViceMac · \(name)"
+    }
+
+    private var launchActions: some View {
+        HStack(spacing: 12) {
+            Button { launcher.run(check: false) } label: {
+                Label(t("button.play"), systemImage: "play.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .foregroundStyle(deep)
+                    .background(LinearGradient(colors: [accent, Color(red: 0.37, green: 0.74, blue: 0.96)],
+                                               startPoint: .leading, endPoint: .trailing),
+                                in: RoundedRectangle(cornerRadius: 12))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .opacity(launcher.busy || !launcher.settings.hasPaths ? 0.45 : 1)
+            .disabled(launcher.busy || !launcher.settings.hasPaths)
+            .keyboardShortcut(.defaultAction)
+
+            if launcher.settings.usesViceMac {
+                HStack(spacing: 9) {
+                    Picker(t("benchmark.route"), selection: $launcher.settings.benchmarkRoute) {
+                        Text("150 s").tag("standard")
+                        Text("60 s").tag("short")
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel(t("benchmark.route"))
+                    .disabled(launcher.busy)
+                    Picker(t("benchmark.resolution"), selection: $launcher.settings.benchmarkOutput) {
+                        Text("720p").tag("1280x720")
+                        Text("1080p").tag("1920x1080")
+                        Text("1800p").tag("3200x1800")
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityLabel(t("benchmark.resolution"))
+                    .disabled(launcher.busy)
+                    Button { launcher.runBenchmark() } label: {
+                        Label(t("benchmark.run"), systemImage: "flag.checkered")
+                    }
+                    .help(t("benchmark.help"))
+                    .disabled(launcher.busy || !launcher.settings.hasPaths)
+                }
+                .controlSize(.regular)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 48)
+                .background(surface, in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.10))
+                }
+            }
+        }
+    }
+
+    private var presetPanel: some View {
+        panel {
+            let active = launcher.settings.activePreset
             heading(t("preset.heading"))
-                .padding(.bottom, 3)
-            ForEach(launcher.settings.availablePresets) { preset in
-                presetButton(preset)
+            HStack(spacing: 10) {
+                Image(systemName: active.symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 31, height: 31)
+                    .foregroundStyle(accent)
+                    .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                    .accessibilityHidden(true)
+                Picker(t("preset.heading"), selection: Binding(
+                    get: { launcher.settings.activePreset },
+                    set: { launcher.settings.selectPreset($0) }
+                )) {
+                    ForEach(launcher.settings.availablePresets) { preset in
+                        Text(presetName(preset)).tag(preset)
+                    }
+                }
+                .labelsHidden()
+                .accessibilityLabel(t("preset.heading"))
+            }
+            if !launcher.settings.hasCustomViceMacProfile {
+                Text(t(active.subtitleKey))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if active == .custom { customOptions }
+            Button {
+                showPresetLibrary = true
+            } label: {
+                Label(t("library.title"), systemImage: "square.stack")
             }
         }
         .disabled(launcher.busy)
-    }
-
-    private func presetButton(_ preset: Preset) -> some View {
-        let selected = launcher.settings.activePreset == preset
-        return Button {
-            if !selected { launcher.settings.selectPreset(preset) }
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: preset.symbol)
-                    .font(.system(size: 17, weight: .medium))
-                    .frame(width: 34, height: 34)
-                    .foregroundStyle(selected ? deep : Color.primary)
-                    .background(selected ? accent : Color.primary.opacity(0.06),
-                                in: RoundedRectangle(cornerRadius: 9))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(presetName(preset)).font(.system(size: 14, weight: .semibold))
-                    Text(t(preset.subtitleKey)).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 2)
-                if selected { Image(systemName: "checkmark").font(.caption.weight(.semibold)) }
-            }
-            .padding(.vertical, 9).padding(.horizontal, 10)
-            .background(selected ? accent.opacity(0.19) : Color.primary.opacity(0.035),
-                        in: RoundedRectangle(cornerRadius: 11))
-            .overlay {
-                RoundedRectangle(cornerRadius: 11)
-                    .strokeBorder(selected ? accent.opacity(0.75) : Color.primary.opacity(0.06), lineWidth: 1)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 11))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(presetName(preset))
-        .accessibilityHint(t(preset.subtitleKey))
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var setup: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                heading(t("launch.heading"))
-                Spacer(minLength: 10)
-                Picker(t("language.title"), selection: $launcher.preferredLanguage) {
-                    Text(t("language.system")).tag(LanguageCatalog.system)
-                    ForEach(LanguageCatalog.supported, id: \.self) { language in
-                        Text(LanguageCatalog.nativeName(language)).tag(language)
-                    }
-                }
-                .fixedSize()
-                .accessibilityLabel(t("language.title"))
-            }
-            panel {
-                pathRow(launcher.settings.usesViceMac ? "ViceMac · Rosetta" : t("path.engine"),
-                        path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
-                if let bundled = BundledEngine.included, launcher.settings.engine != bundled.engineURL.path {
-                    HStack {
-                        Button(bundled.isPrepared ? t("engine.use") : t("engine.install")) {
-                            launcher.configureEngine()
-                        }
-                        if !bundled.isPrepared {
-                            Link(t("engine.appleToolkit"), destination: BundledEngine.toolkitPage)
-                        }
-                    }
-                    .controlSize(.small)
-                    .padding(.leading, 36)
-                }
+        panel {
+            heading(t("launch.heading"))
+            pathRow(launcher.settings.usesViceMac ? "ViceMac · Rosetta" : t("path.engine"),
+                    path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
+            if launcher.settings.engine.isEmpty { bundledEngineActions.padding(.leading, 36) }
+            Divider()
+            pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
+            if !launcher.settings.usesViceMac {
                 Divider()
-                pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
-                if !launcher.settings.usesViceMac {
-                    Divider()
-                    HStack(spacing: 14) {
-                        Picker(t("input.heading"), selection: $launcher.settings.input) {
-                            Text(t("input.controller")).tag("controller")
-                            Text(t("input.mouse")).tag("mouse")
-                        }
-                        Picker(t("console.heading"), selection: $launcher.settings.console) {
-                            Text("Series S").tag("series-s")
-                            Text("Series X").tag("series-x")
-                        }
+                HStack(spacing: 12) {
+                    Picker(t("input.heading"), selection: $launcher.settings.input) {
+                        Text(t("input.controller")).tag("controller")
+                        Text(t("input.mouse")).tag("mouse")
                     }
-                    .pickerStyle(.menu)
-                }
-            }
-            if launcher.settings.activePreset == .custom {
-                panel { customOptions }
-            }
-            if launcher.settings.usesViceMac {
-                if let profile = launcher.profile, let upscaler = profile.upscaler, let fg = profile.frameGeneration {
-                    let name = switch upscaler {
-                    case "metalfx": t("vice.metalfx")
-                    case "spatial": "MetalFX Spatial"
-                    case "fsr4-lite-rg": "FSR 4 Lite-RG"
-                    default: upscaler
-                    }
-                    let frames = fg == "off" ? t("option.off") : "\(fg)×"
-                    Text("\(name) · \(t("advanced.framegen")) \(frames)")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                HStack {
-                    Button { launcher.showAdvanced = true } label: {
-                        Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
-                    }
-                    if launcher.viceMacApp != nil {
-                        Button(t("vice.open")) { launcher.openViceMac() }
-                    }
-                }.buttonStyle(.link)
-            } else {
-                panel {
-                    HStack(spacing: 10) {
-                        Image(systemName: "sparkle").font(.system(size: 18)).frame(width: 24)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(t("shaders.prepare")).font(.subheadline.weight(.semibold))
-                            Text(t("shaders.description"))
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Toggle(t("shaders.prepare"), isOn: $launcher.settings.prewarm)
-                            .labelsHidden().toggleStyle(.switch)
-                            .accessibilityLabel(t("shaders.prepare"))
+                    Picker(t("console.heading"), selection: $launcher.settings.console) {
+                        Text("Series S").tag("series-s")
+                        Text("Series X").tag("series-x")
                     }
                 }
-                Button { launcher.showAdvanced = true } label: {
-                    Label(t("advanced.heading"), systemImage: "slider.horizontal.3")
-                }
-                .buttonStyle(.link)
-            }
-            if !launcher.settings.engine.isEmpty {
-                Button { launcher.showEngineSwitches = true } label: {
-                    Label(t("expert.title"), systemImage: "list.bullet.rectangle")
-                }.buttonStyle(.link)
+                .pickerStyle(.menu)
             }
         }
         .disabled(launcher.busy)
+    }
+
+    @ViewBuilder
+    private var bundledEngineActions: some View {
+        if let bundled = BundledEngine.included, launcher.settings.engine != bundled.engineURL.path {
+            HStack {
+                Button(bundled.isPrepared ? t("engine.use") : t("engine.install")) {
+                    launcher.configureEngine()
+                }
+                if !bundled.isPrepared {
+                    Link(t("engine.appleToolkit"), destination: BundledEngine.toolkitPage).font(.caption)
+                }
+            }
+            .controlSize(.small)
+        }
     }
 
     private func pathRow(_ label: String, path: String, symbol: String, engine: Bool) -> some View {
@@ -257,7 +335,7 @@ struct LauncherView: View {
             Image(systemName: symbol).frame(width: 24).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.subheadline.weight(.semibold))
-                Text(path.isEmpty ? t("path.empty") : path)
+                Text(path.isEmpty ? t("path.empty") : URL(fileURLWithPath: path).lastPathComponent)
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).help(path)
             }
@@ -288,7 +366,7 @@ struct LauncherView: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 9) {
             if let preparation = launcher.shaderPreparation {
                 shaderStatus(preparation)
             }
@@ -311,36 +389,19 @@ struct LauncherView: View {
                 if launcher.canSkipShaders {
                     Button(t("shaders.skip")) { launcher.skipShaders() }
                 }
-                Button(t("button.logs")) { launcher.openFolder(logs: true) }
-                if !launcher.everyLine.isEmpty {
-                    Button(t("button.details")) { launcher.showDetails = true }
-                }
-                if launcher.settings.usesViceMac {
-                    Picker(t("benchmark.resolution"), selection: $launcher.settings.benchmarkOutput) {
-                        Text("720p").tag("1280x720")
-                        Text("1080p").tag("1920x1080")
-                        Text("1800p").tag("3200x1800")
-                    }
-                    .labelsHidden().fixedSize()
-                    .accessibilityLabel(t("benchmark.resolution"))
-                    .disabled(launcher.busy)
-                    Button(t("benchmark.run")) { launcher.runBenchmark() }
-                        .help(t("benchmark.help"))
-                        .disabled(launcher.busy || !launcher.settings.hasPaths)
-                }
                 if launcher.benchmarkResultURL != nil {
                     Button(t("benchmark.result")) { launcher.showBenchmarkResult() }
                 }
+                if !launcher.everyLine.isEmpty {
+                    Button(t("button.details")) { launcher.showDetails = true }
+                }
                 Button(t("button.check")) { launcher.run(check: true) }
                     .disabled(launcher.busy || !launcher.settings.hasPaths)
-                Button { launcher.run(check: false) } label: {
-                    Label(t("button.play"), systemImage: "play.fill").padding(.horizontal, 6)
+                Button { launcher.openFolder(logs: true) } label: {
+                    Label(t("button.logs"), systemImage: "doc.text")
                 }
-                .buttonStyle(.borderedProminent).tint(deep)
-                .disabled(launcher.busy || !launcher.settings.hasPaths)
-                .keyboardShortcut(.defaultAction)
             }
-            .controlSize(.large)
+            .controlSize(.small)
         }
     }
 
@@ -439,11 +500,16 @@ struct LauncherView: View {
                     Text(t("advanced.automatic")).tag("")
                     ForEach(1...8, id: \.self) { Text(String($0)).tag(String($0)) }
                 }
+                Toggle(t("shaders.prepare"), isOn: $launcher.settings.prewarm)
+                    .help(t("shaders.description"))
+                bundledEngineActions
             }
             Text(t("advanced.hdrDescription"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button(t("button.saves")) { launcher.openFolder(logs: false) }
+                Button(t("expert.title"), action: showExpertSettings)
+                .disabled(launcher.settings.engine.isEmpty)
                 Spacer()
                 Button(t("button.done")) { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
             }
@@ -453,14 +519,37 @@ struct LauncherView: View {
     }
 
     private var viceMacSheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            heading(t("advanced.heading") + " · ViceMac")
-            Form {
-                vicePictureOptions
-                viceWorldOptions
-                vicePeripheralOptions
-                viceLaunchOptions
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                heading(t("dashboard.settings"))
+                Spacer()
+                Picker(t("dashboard.settings"), selection: $settingsPage) {
+                    ForEach(SettingsPage.allCases, id: \.self) { page in
+                        Text(t("dashboard.\(page.rawValue)")).tag(page)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 350)
             }
+            .padding(18)
+            Divider()
+            Form {
+                switch settingsPage {
+                case .graphics:
+                    vicePictureOptions
+                    viceWorldOptions
+                case .controls:
+                    viceControlOptions
+                    vicePeripheralOptions
+                case .tools:
+                    viceLaunchOptions
+                }
+            }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(surface.opacity(0.60))
+            Divider()
             HStack {
                 Button(t("vice.reset")) {
                     var defaults = ViceMacOptions()
@@ -471,9 +560,10 @@ struct LauncherView: View {
                 Spacer()
                 Button(t("button.done")) { launcher.showAdvanced = false }.keyboardShortcut(.defaultAction)
             }
+            .padding(16)
         }
-        .padding(24)
-        .frame(width: 520, height: 640)
+        .frame(width: 660, height: 570)
+        .background(background)
     }
 
     private var vicePictureOptions: some View {
@@ -486,8 +576,16 @@ struct LauncherView: View {
                        choices: [("", t("vice.default"))] + ["44", "45", "50", "52", "58", "66"].map { ($0, "\($0)%") })
             vicePicker("vice.upscaler", selection: $launcher.settings.viceMac.upscaler,
                        choices: [("auto", t("vice.default")), ("metalfx", t("vice.metalfx")), ("fsr4", "FSR 4 Lite-RG")])
-            vicePicker("advanced.framegen", selection: $launcher.settings.viceMac.framegen,
-                       choices: [("auto", t("vice.default")), ("off", t("option.off")), ("2", "2×"), ("3", "3×")])
+            LabeledContent(t("advanced.framegen")) {
+                let canChoose4 = launcher.viceMacFG4 && launcher.settings.viceMac.upscaler != "fsr4"
+                let show4 = canChoose4 || launcher.settings.viceMac.framegen == "4"
+                vicePicker("advanced.framegen", selection: $launcher.settings.viceMac.framegen,
+                           choices: [("auto", t("option.auto")), ("off", t("option.off")), ("2", "2×"), ("3", "3×")]
+                           + (show4 ? [("4", "4×")] : []))
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: show4 ? 300 : 250)
+            }
             Toggle(t("advanced.hdr"), isOn: $launcher.settings.viceMac.hdr)
             vicePicker("vice.anisotropy", selection: $launcher.settings.viceMac.aniso,
                        choices: [("", t("vice.default")), ("0", t("option.off"))] + ["2", "4", "8", "16"].map { ($0, "\($0)×") })
@@ -508,14 +606,35 @@ struct LauncherView: View {
         }
     }
 
-    private var viceLaunchOptions: some View {
-        Section(t("launch.heading")) {
+    private var viceControlOptions: some View {
+        Section(t("dashboard.controls")) {
             vicePicker("vice.keymap", selection: $launcher.settings.viceMac.keymap,
                        choices: [("", t("vice.default")), ("pc", "PC"), ("playstation", "PlayStation"), ("xbox", "Xbox")])
             Toggle(t("vice.aim"), isOn: $launcher.settings.viceMac.aim)
+        }
+    }
+
+    @ViewBuilder
+    private var viceLaunchOptions: some View {
+        Section(t("launch.heading")) {
             Toggle(t("vice.counter"), isOn: $launcher.settings.viceMac.counter)
             Toggle(t("shaders.prepare"), isOn: $launcher.settings.viceMac.prewarm)
             Toggle(t("advanced.diagnostics"), isOn: $launcher.settings.viceMac.diagnostics)
+        }
+        Section(t("dashboard.tools")) {
+            Button { launcher.openFolder(logs: true) } label: {
+                Label(t("button.logs"), systemImage: "doc.text")
+            }
+            if launcher.viceMacApp != nil {
+                Button { launcher.openViceMac() } label: {
+                    Label(t("vice.open"), systemImage: "arrow.up.right.square")
+                }
+            }
+            bundledEngineActions
+            Button(action: showExpertSettings) {
+                Label(t("expert.title"), systemImage: "list.bullet.rectangle")
+            }
+            .disabled(launcher.settings.engine.isEmpty)
         }
     }
 
@@ -544,6 +663,11 @@ struct LauncherView: View {
         Picker(t(key), selection: selection) {
             ForEach(choices, id: \.0) { value, label in Text(label).tag(value) }
         }
+    }
+
+    private func showExpertSettings() {
+        openExpertAfterSettings = true
+        launcher.showAdvanced = false
     }
 
     private var detailsSheet: some View {
@@ -587,7 +711,7 @@ struct LauncherView: View {
     private func panel<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 13, content: content)
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 13))
+            .background(surface, in: RoundedRectangle(cornerRadius: 13))
             .overlay {
                 RoundedRectangle(cornerRadius: 13).strokeBorder(Color.primary.opacity(0.07))
             }

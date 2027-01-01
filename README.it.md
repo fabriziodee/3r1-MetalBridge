@@ -4,7 +4,7 @@
 
 Launcher Metal nativo per Apple Silicon, con VIctory incluso.
 
-**[Scarica la 0.5.0 in anteprima per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.5.0/3r1-MetalBridge-0.5.0-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.5.0) · [English](README.md)
+**[Scarica la 0.6.0 per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.0/3r1-MetalBridge-0.6.0-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.0) · [English](README.md)
 
 macOS 27 o successivo · VIctory 0.6.0 · Interfaccia in sei lingue
 
@@ -16,13 +16,23 @@ macOS 27 o successivo · VIctory 0.6.0 · Interfaccia in sei lingue
 
 ## Primo avvio
 
-1. Estrai lo ZIP e apri **3r1 MetalBridge.app** su un Mac Apple Silicon.
+1. Estrai lo ZIP, sposta **3r1 MetalBridge.app** in **Applicazioni** e aprila sul tuo Mac Apple Silicon.
 2. Scarica il DMG del [Game Porting Toolkit di Apple](https://developer.apple.com/games/game-porting-toolkit/) 4.0 beta 4 o successivo. Premi **Installa il motore incluso** e seleziona il DMG.
 3. Scegli l’eseguibile dalla tua installazione del gioco. Premi **Verifica** e poi **Gioca**.
 
 **Speed** è il preset predefinito. Scegli Balanced, Recommended, Quality o Custom per regolare prestazioni, risoluzione e scala di rendering. Il launcher segue la lingua di macOS e puoi cambiarla dal menu **Lingua**.
 
-Seleziona una copia di **ViceMac** già configurata per usare i profili automatici Apple Silicon, scegliere le periferiche e misurare gli FPS nativi con Rush Hour. Consulta la [guida al launcher](docs/macos-launcher.md#vicemac) e [le istruzioni per compilare il motore](engine/README.md).
+Per usare **MetalBridge nativo**, configura la versione compatibile di ViceMac, segui la guida di compilazione e seleziona la cartella del motore nel launcher. Scegli l’eseguibile dalla tua installazione e premi **Verifica** per controllare motore, risoluzione, upscaler e frame generation. [Guida al launcher](docs/macos-launcher.md#vicemac) · [Compilazione del motore](engine/README.md)
+
+## Preset e parametri
+
+Il motore nativo offre i profili Apple Silicon **Base**, **Pro**, **Max** e **Ultra**, anche con selezione automatica. Da **Impostazioni** puoi regolare grafica, comandi e periferiche. **Tutti i parametri del motore** permette di cercare e modificare le opzioni avanzate. La **Libreria preset** salva copie con un nome e permette di importare o esportare file JSON. [Preset della community](presets/community/)
+
+## Condividi un risultato
+
+1. Seleziona il motore nativo ricompilato e avvia **Rush Hour standard** da **150 s** a **1080p**. Verifica 1280 × 720 interni, MetalFX Temporal, SDR e frame generation disattivata.
+2. Apri la cartella del rapporto dal launcher. Per le prove confrontabili trovi `evidence.json` con le misure.
+3. Invia chip, memoria, macOS, versione del motore, impostazioni e risultati dal modulo GitHub. Il modulo accetta anche altri benchmark con percorso, durata e passaggi per ripeterli. Puoi allegare il preset esportato. [Invia un benchmark](https://github.com/fabriziodee/3r1-MetalBridge/issues/new?template=benchmark.yml)
 
 ## Preparazione degli shader
 

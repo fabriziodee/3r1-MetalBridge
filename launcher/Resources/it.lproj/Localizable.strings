@@ -116,6 +116,7 @@
 "error.balancedProfile" = "Nel motore manca il profilo Bilanciato.";
 "error.recommendedProfile" = "Nel motore manca la configurazione Consigliato.";
 "error.framegenUnsupported" = "Il motore selezionato non supporta la generazione dei fotogrammi.";
+"error.framegen4Unsupported" = "La generazione 4× richiede un bridge Metal 4 compatibile e MetalFX temporale.";
 "engine.install" = "Installa il motore incluso";
 "engine.use" = "Usa il motore incluso";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
@@ -171,7 +172,8 @@
 "error.switchesFile" = "Il file dei parametri avanzati è illeggibile o non valido.";
 "vice.frameBudget" = "Tempo frame renderizzati P95 %@ ms · soglia per 60 FPS %@ ms";
 "benchmark.run" = "Rush Hour";
-"benchmark.help" = "Esegue 60 secondi in città a 720p SDR con generazione fotogrammi disattivata.";
+"benchmark.route" = "Percorso Rush Hour";
+"benchmark.help" = "Esegue il percorso selezionato in SDR e senza generazione fotogrammi.";
 "benchmark.result" = "Risultato";
 "benchmark.preparing" = "Preparazione di Rush Hour…";
 "benchmark.loading" = "Caricamento della scena…";
@@ -179,7 +181,7 @@
 "benchmark.score" = "%@ FPS nativi · GPU %@ ms";
 "benchmark.fps" = "%@ FPS nativi";
 "benchmark.disturbed" = "%@ FPS nativi · percorso alterato";
-"error.benchmarkUnavailable" = "Servono la scena firmata Rush Hour e un runner ViceMac compatibile.";
+"error.benchmarkUnavailable" = "Serve un motore compatibile con il percorso Rush Hour selezionato. Per la prova da 60 secondi serve anche la scena firmata.";
 "error.benchmarkFailed" = "Rush Hour non ha prodotto un risultato valido. Apri Dettagli.";
 
 "preset.silicon-auto.name" = "Apple Silicon automatico";
@@ -202,3 +204,20 @@
 "preset.silicon-max.name" = "Apple Silicon Max";
 "preset.silicon-ultra.name" = "Apple Silicon Ultra";
 "peripherals.xinputSlot" = "Slot controller Wine";
+"dashboard.settings" = "Impostazioni";
+"dashboard.graphics" = "Grafica";
+"dashboard.controls" = "Comandi";
+"dashboard.tools" = "Strumenti";
+"dashboard.customProfile" = "Profilo personalizzato";
+
+"library.title" = "Libreria preset";
+"library.name" = "Nome del preset";
+"library.save" = "Salva impostazioni attuali";
+"library.import" = "Importa JSON…";
+"library.export" = "Esporta JSON…";
+"library.remove" = "Rimuovi";
+"library.apply" = "Applica";
+"library.fileError" = "Impossibile aprire o salvare il preset";
+"library.parameters" = "Parametri";
+"library.engineMismatch" = "Seleziona il motore corrispondente per applicare questo preset.";
+"library.community" = "Sfoglia i preset della community";

@@ -116,6 +116,7 @@
 "error.balancedProfile" = "Le profil Équilibré est absent du moteur.";
 "error.recommendedProfile" = "La configuration Recommandée est absente du moteur.";
 "error.framegenUnsupported" = "Le moteur sélectionné ne prend pas en charge la génération d’images.";
+"error.framegen4Unsupported" = "La génération 4× nécessite un bridge Metal 4 compatible et MetalFX temporel.";
 "engine.install" = "Installer le moteur inclus";
 "engine.use" = "Utiliser le moteur inclus";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
@@ -171,7 +172,8 @@
 "error.switchesFile" = "Le fichier des réglages avancés est invalide ou illisible.";
 "vice.frameBudget" = "Temps de rendu P95 %@ ms · budget pour 60 FPS %@ ms";
 "benchmark.run" = "Rush Hour";
-"benchmark.help" = "Mesure 60 secondes en ville à 720p SDR avec la génération d’images désactivée.";
+"benchmark.route" = "Parcours Rush Hour";
+"benchmark.help" = "Exécute le parcours choisi en SDR, sans génération d’images.";
 "benchmark.result" = "Résultat";
 "benchmark.preparing" = "Préparation de Rush Hour…";
 "benchmark.loading" = "Chargement de la scène…";
@@ -179,7 +181,7 @@
 "benchmark.score" = "%@ IPS natives · GPU %@ ms";
 "benchmark.fps" = "%@ IPS natives";
 "benchmark.disturbed" = "%@ IPS natives · trajet perturbé";
-"error.benchmarkUnavailable" = "La scène signée Rush Hour et un exécuteur ViceMac compatible sont nécessaires.";
+"error.benchmarkUnavailable" = "Choisissez un moteur compatible avec le parcours. Le test de 60 secondes exige aussi la scène signée.";
 "error.benchmarkFailed" = "Rush Hour n’a pas produit de résultat valide. Consultez Détails.";
 
 "preset.silicon-auto.name" = "Apple Silicon automatique";
@@ -202,3 +204,20 @@
 "preset.silicon-max.name" = "Apple Silicon Max";
 "preset.silicon-ultra.name" = "Apple Silicon Ultra";
 "peripherals.xinputSlot" = "Port de manette Wine";
+"dashboard.settings" = "Réglages";
+"dashboard.graphics" = "Graphismes";
+"dashboard.controls" = "Commandes";
+"dashboard.tools" = "Outils";
+"dashboard.customProfile" = "Profil personnalisé";
+
+"library.title" = "Bibliothèque de préréglages";
+"library.name" = "Nom du préréglage";
+"library.save" = "Enregistrer les réglages actuels";
+"library.import" = "Importer un JSON…";
+"library.export" = "Exporter en JSON…";
+"library.remove" = "Supprimer";
+"library.apply" = "Appliquer";
+"library.fileError" = "Impossible d’ouvrir ou d’enregistrer le préréglage";
+"library.parameters" = "Paramètres";
+"library.engineMismatch" = "Sélectionnez le moteur correspondant pour appliquer ce préréglage.";
+"library.community" = "Parcourir les préréglages de la communauté";
