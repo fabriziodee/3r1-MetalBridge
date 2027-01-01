@@ -48,3 +48,8 @@ GPL-3.0). Their implementation follows ZverDVD's mesh draw merging by
 Animacustoms and contributors. MetalBridge translates the table to its
 Metal 4 command stream and uses it for eligible direct depth-only mesh pairs.
 https://github.com/BareMetalVI/BareMetalVI/pull/1234
+
+The indirect extension also follows BareMetalVI's GPU preparation of the draw
+table from the existing indirect limiter. MetalBridge reuses the already
+clamped records and keeps a separate grid when their sum exceeds its pairing
+limit.

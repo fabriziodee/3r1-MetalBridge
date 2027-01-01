@@ -222,3 +222,21 @@ the previous reference. System swap usage stayed level and thermal pressure
 stayed nominal. The difference in mean FPS was 0.17 across these two runs.
 The switch remains opt-in.
 [Release evidence](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.0) · [BareMetalVI source](https://github.com/BareMetalVI/BareMetalVI/pull/1234)
+
+### Metal 4 indirect mesh draw pairs, 0.6.1
+
+The M1 Max completed a comparable run with both pairing switches enabled.
+Rush Hour ran for 150 seconds with the reference pistol at 1280 × 720
+internal rendering, 1920 × 1080 SDR output, MetalFX Temporal and zero
+generated frames. The Metal bridge logged at least 460,036 combined
+indirect pairs from process startup.
+
+| Native mean | City mean | Median presentation | 1% low | GPU mean | GPU errors |
+|---:|---:|---:|---:|---:|---:|
+| 16.25 FPS | 16.42 FPS | 17.14 FPS | 11.07 FPS | 61.47 ms | 0 |
+
+Two presentation intervals exceeded 100 ms. The route had no reported
+disturbances. The largest sampled process RSS was 9,658 MiB. System swap
+usage stayed level and logged thermal pressure stayed nominal. The pairing
+switch remains experimental and defaults to off.
+[Release evidence](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.1)

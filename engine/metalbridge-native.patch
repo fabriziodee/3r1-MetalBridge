@@ -1466,7 +1466,7 @@ index ddfd013..ee89de2 100644
          print(json.dumps(result, indent=2))
      return 0 if result["valid"] else 1
 diff --git a/tools/macos/launcher/data/switches.json b/tools/macos/launcher/data/switches.json
-index 578a205..6888ee3 100644
+index 578a205..446caa3 100644
 --- a/tools/macos/launcher/data/switches.json
 +++ b/tools/macos/launcher/data/switches.json
 @@ -170,6 +170,7 @@
@@ -1529,12 +1529,13 @@ index 578a205..6888ee3 100644
   {"key": "WINMAC_METAL_GPU_TIMES", "name": "GPU time breakdown", "summary": "Logs where the GPU spends its time every five seconds. Higher numbers give more detail and slow the game.", "group": "Diagnostics", "values": "1|2|3|4", "default": "unset", "status": "diagnostic"},
   {"key": "WINMAC_METAL_GPU_TIMES_ROWS", "name": "GPU time report length", "summary": "How many programs the GPU time report lists.", "group": "Diagnostics", "values": "number of rows (40 when unset)", "default": "unset", "needs": "WINMAC_METAL_GPU_TIMES", "status": "diagnostic"},
   {"key": "WINMAC_METAL_HEAP_ASSIST", "name": "Small descriptor work in place", "summary": "Keeps small batches of texture and buffer bookkeeping on the thread that asked for them, saving CPU hand-offs.", "group": "Speed", "values": "0|1", "default": "1", "tested": {"9": "measured", "10": "measured"}, "effect": "Part of a switch set that together raised an M5 Pro from 34.4 to 38.5 fps.", "status": "stable"},
-@@ -419,19 +422,21 @@
+@@ -419,19 +422,22 @@
   {"key": "WINMAC_METAL_SHADOW_REFRESH", "name": "Keep typed data fresh", "summary": "Copies some game data again before GPU work, so it does not freeze (car headlights flashed without it). 'shown' copies only what is in use.", "group": "Stability", "values": "0|1|spans|shown", "default": "shown", "tested": {"10": "measured"}, "needs": "WINMAC_METAL_SHADOW_SLABS goes with it", "status": "stable"},
   {"key": "WINMAC_METAL_SHADOW_SLABS", "name": "Pack small buffer copies", "summary": "Packs many small data copies together so memory does not keep growing until the game fails after long play.", "group": "Memory", "values": "0|1", "default": "1", "status": "stable"},
   {"key": "WINMAC_METAL_SHADOW_WATCH", "name": "Watch typed data for writes", "summary": "Reads big pieces of typed game data once a frame, not before each GPU job, while nothing writes them. Saves CPU. Turn it off if lights or surfaces flash.", "group": "Speed", "values": "0|1", "default": "0", "needs": "WINMAC_METAL_SHADOW_REFRESH at shown or spans", "status": "experiment"},
 + {"key": "WINMAC_METAL_INLINE_INDIRECT_CLAMP", "name": "Inline indirect dispatch barrier", "summary": "Keeps the indirect argument clamp and its compute dispatch inside the same Metal 4 encoder, with an explicit GPU visibility barrier.", "group": "GPU work", "values": "0|1", "default": "0", "needs": "Metal 4", "tested": {"7": "measured"}, "effect": "The native launcher enables it on M1 Max in the 1080p Balanced SDR Series S profile with frame generation and ray tracing off.", "status": "opt-in"},
 + {"key": "WINMAC_METAL_MERGE_MESH_DRAWS", "name": "Pair direct mesh draws", "summary": "Combines eligible neighbouring depth-only mesh draws in the same pass, retaining each draw’s constants and local group coordinates.", "group": "GPU work", "values": "0|1", "default": "0", "needs": "Rebuilt native Metal 4 bridge on Apple GPU family 7 or 8", "status": "experiment"},
++ {"key": "WINMAC_METAL_MERGE_INDIRECT_MESH_DRAWS", "name": "Pair indirect mesh draws", "summary": "Pairs eligible depth-only mesh draws after the GPU validates their indirect arguments. Keeps the original grids when their combined size exceeds the limit.", "group": "GPU work", "values": "0|1", "default": "0", "needs": "WINMAC_METAL_MERGE_MESH_DRAWS=1 and the rebuilt Metal 4 bridge on Apple GPU family 7 or 8", "status": "experiment"},
   {"key": "WINMAC_METAL_SINGLE_CLAMP", "name": "Faster single job check", "summary": "Uses a shorter safety check when the GPU is given just one job of its own choosing.", "group": "GPU work", "values": "0|1", "default": "1", "tested": {"9": "measured", "10": "measured"}, "effect": "Part of a switch set that together raised an M5 Pro from 34.4 to 38.5 fps.", "status": "stable"},
   {"key": "WINMAC_METAL_SMALL_ATOMICS", "name": "Marks on small images", "summary": "Keeps small number images in a larger form, so the marks that see-through things leave in them are not lost.", "group": "Picture", "values": "0|1", "default": "0", "status": "opt-in"},
   {"key": "WINMAC_METAL_STATS", "name": "CPU frame breakdown", "summary": "Writes five-second lines with CPU time per stage and frame time percentiles.", "group": "Diagnostics", "values": "set to 1 (unset: off)", "default": "unset", "status": "diagnostic"},
@@ -1554,7 +1555,7 @@ index 578a205..6888ee3 100644
   {"key": "WINMAC_METAL_TRACK_LEVELS", "name": "Watch only uploaded levels", "summary": "Watches only the texture levels that were loaded, cutting processor overhead. Turn off if a texture stays blurry or out of date.", "group": "Speed", "values": "0|1", "default": "1", "status": "stable"},
   {"key": "WINMAC_METAL_TWIN_JOIN", "name": "Join depth copies", "summary": "Runs neighbouring copies of shadow and depth textures as one group, so the graphics chip waits once instead of for each. On by default on M5.", "group": "GPU work", "values": "0|1", "default": "0", "status": "stable", "families": {"10": "1"}, "tested": {"10": "measured"}},
   {"key": "WINMAC_METAL_UNMAP_BATCH", "name": "Release memory views together", "summary": "Releases many pieces of memory in one go. Left off: no frame rate gained and more memory faults.", "group": "Memory", "values": "0|1", "default": "0", "tested": {"10": "measured"}, "status": "experiment"},
-@@ -465,6 +470,7 @@
+@@ -465,6 +471,7 @@
   {"key": "WINMAC_MTL4_HOIST_DRAW_CLAMPS", "name": "Check grouped draws twice", "summary": "Moves safety checks for several drawing passes together so the passes run without interruption.", "group": "GPU work", "values": "0|1", "default": "1", "tested": {"9": "measured"}, "needs": "Metal 4", "status": "stable"},
   {"key": "WINMAC_MTL4_MESH_WAR", "name": "Mesh drawing workaround", "summary": "Works around a macOS 26 problem before mesh drawing. Normally left on.", "group": "Stability", "values": "0|1", "default": "1", "needs": "Metal 4", "status": "stable"},
   {"key": "WINMAC_MTL4_PASS_REUSE", "name": "Reuse drawing pass setups", "summary": "Keeps the setup of each drawing pass and uses it again in later frames, to save processor time. Not tested on a Mac yet.", "group": "GPU work", "values": "0|1", "default": "0", "needs": "Metal 4", "status": "experiment"},
@@ -1562,7 +1563,7 @@ index 578a205..6888ee3 100644
   {"key": "WINMAC_MTL4_PRESENT_WHEN_DONE", "name": "Show frames when finished", "summary": "Hands a frame to the screen only once it is drawn. Try it for freezes of about 4 seconds.", "group": "Stability", "values": "0|1", "default": "0", "tested": {"10": "measured"}, "needs": "Metal 4", "status": "opt-in"},
   {"key": "WINMAC_MTL4_QUEUE_RECOVERY", "name": "Recover a lost GPU queue", "summary": "If macOS takes away the GPU queue or ignores its work, makes a new one and carries on.", "group": "Stability", "values": "0|1", "default": "1", "needs": "Metal 4", "status": "stable"},
   {"key": "WINMAC_MTL4_RT_SPLIT", "name": "Split compute for debugging", "summary": "Breaks long compute work into pieces after a number of jobs, to help find a job that hangs the GPU.", "group": "Diagnostics", "values": "number of jobs, 0 = off", "default": "0", "needs": "Metal 4", "status": "diagnostic"},
-@@ -541,7 +547,7 @@
+@@ -541,7 +548,7 @@
   {"key": "WINMAC_SDL_MFI", "name": "Bluetooth pads Wine misses", "summary": "0 lets Wine read a Bluetooth controller that macOS claims, such as an 8BitDo. Quit Wine first.", "group": "Controls", "values": "0|1", "default": "1", "status": "opt-in"},
   {"key": "WINMAC_SEE_THROUGH_SHADOWS", "name": "Shadows of leaves and fences", "summary": "Raises the quality of shadows from things with holes in them. Costs speed.", "group": "World", "values": "0 to 3", "default": "unset", "status": "opt-in"},
   {"key": "WINMAC_SERIES_S_POOLS", "name": "Less memory at 16:10", "summary": "On the Series S profile, a 16:10 or other custom output takes about 1 GB less memory for its picture, for 16 GB Macs. If the game stops at the start, turn it off.", "group": "Memory", "values": "fit", "default": "unset", "needs": "the Series S profile and an output size that is not 16:9", "status": "experiment"},
@@ -2754,14 +2755,48 @@ index 95ea8d6..cef00b3 100644
              removed = 1;
          }
 diff --git a/tools/metal/bridge/mtl4-cmd-submit.h b/tools/metal/bridge/mtl4-cmd-submit.h
-index fefe594..709a66b 100644
+index fefe594..1d16d77 100644
 --- a/tools/metal/bridge/mtl4-cmd-submit.h
 +++ b/tools/metal/bridge/mtl4-cmd-submit.h
-@@ -65,6 +65,18 @@ static void mtl4_dispatch_clamp_batch(
+@@ -65,6 +65,52 @@ static void mtl4_dispatch_clamp_batch(
  }
 
  #include "pass-scan.h"
 +#include "shadow-atlas-bounds.h"
++#include "mesh-indirect-pairs.h"
++
++static id<MTLComputePipelineState> mesh_indirect_pipeline(void)
++{
++    static id<MTLComputePipelineState> pipeline;
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        NSError *error = nil;
++        id<MTLLibrary> library = [device newLibraryWithSource:[NSString stringWithUTF8String:MESH_INDIRECT_SOURCE]
++                                                     options:nil error:&error];
++        id<MTLFunction> function = [library newFunctionWithName:@"mesh_indirect_pairs"];
++        if (function) pipeline = [device newComputePipelineStateWithFunction:function error:&error];
++        if (!pipeline)
++            fprintf(stderr, "winmac_metal: mesh indirect pairs unavailable: %s\n", error.localizedDescription.UTF8String ?: "no pipeline");
++    });
++    return pipeline;
++}
++
++static void mesh_indirect_report(const struct mesh_indirect_result *results, uint32_t count)
++{
++    static _Atomic u64 encoded_total, combined_total;
++    u64 encoded = 0, combined = 0;
++    for (uint32_t i = 0; i < count; ++i) {
++        if (!results[i].encoded) continue;
++        encoded++;
++        combined += results[i].combined != 0;
++    }
++    if (!encoded) return;
++    const u64 all_encoded = atomic_fetch_add(&encoded_total, encoded) + encoded;
++    const u64 previous = atomic_fetch_add(&combined_total, combined);
++    if (all_encoded == encoded || (previous == 0 && combined) || (previous + combined) / 10000 != previous / 10000)
++        fprintf(stderr, "winmac_metal: mesh indirect pairs encoded=%llu merged=%llu\n",
++                (unsigned long long)all_encoded, (unsigned long long)(previous + combined));
++}
 +
 +static int shadow_atlas_bounds_on(void)
 +{
@@ -2776,7 +2811,7 @@ index fefe594..709a66b 100644
 
  static MTL4RenderPassDescriptor *mtl4_new_render_pass_desc(
      const u64 *o, BOOL reopen_load, BOOL will_split) API_AVAILABLE(macos(26.0))
-@@ -121,13 +133,16 @@ static MTL4RenderPassDescriptor *mtl4_new_render_pass_desc(
+@@ -121,13 +167,16 @@ static MTL4RenderPassDescriptor *mtl4_new_render_pass_desc(
 
  static id mtl4_make_pass(const u64 *o, u64 flags) API_AVAILABLE(macos(26.0))
  {
@@ -2796,7 +2831,7 @@ index fefe594..709a66b 100644
  }
 
  static int mtl4_shadow_encode(
-@@ -179,6 +194,15 @@ static int mtl4_shadow_encode(
+@@ -179,6 +228,15 @@ static int mtl4_shadow_encode(
      return 1;
  }
  
@@ -2812,13 +2847,15 @@ index fefe594..709a66b 100644
  static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0))
  {
      @autoreleasepool {
-@@ -213,12 +237,26 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -213,12 +271,28 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          const int blit_coal = mtl4_blit_coalesce_mode();
          const int tbdr_pipe = mtl4_tbdr_pipe_on();
          const int mesh_war = mtl4_mesh_war_mode();
 +        const char *merge_option = getenv("WINMAC_METAL_MERGE_MESH_DRAWS");
 +        const bool mesh_pairs = merge_option && !strcmp(merge_option, "1") &&
 +            [device supportsFamily:MTLGPUFamilyApple7] && ![device supportsFamily:MTLGPUFamilyApple9];
++        const char *merge_indirect_option = getenv("WINMAC_METAL_MERGE_INDIRECT_MESH_DRAWS");
++        const bool merge_indirect = mesh_pairs && merge_indirect_option && !strcmp(merge_indirect_option, "1");
 +        static u64 merged_mesh_pairs;
 +        static bool mesh_pair_status;
 +        if (merge_option && !strcmp(merge_option, "1") && !mesh_pair_status) {
@@ -2839,7 +2876,81 @@ index fefe594..709a66b 100644
          const int chains = barrier_chains_on();
          if (chains && profile_cpu) barrier_chains_report(now_ns());
  
-@@ -405,6 +443,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -246,6 +320,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+
+         // Pre-scan stream for TLAB, indirect scratch, rect expansion, and RT scratch budgets.
+         u64 indirect = 0, scratch_bytes = 16, tlab_bytes = 0;
++        u64 mesh_indirect_singles = 0, mesh_indirect_capacity = 0;
+         int has_indirect_draws = 0, scan_drained = 0, just_drained = 0;
+         u64 rect_expands = 0, rect_scratch_bytes = 0;
+         u64 rt_scratch_bytes = 0, rt_scratch_one = 0;
+@@ -266,6 +341,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                 tlab_bytes += (l - 1) * sizeof(u64);
+             } else if (k == K_INDIRECT && l == 17) {
+                 indirect++;
++                if (merge_indirect && mesh_indirect_record(w + i + 1)) {
++                    if (w[i + 5] == 1) mesh_indirect_singles++;
++                    else mesh_indirect_capacity += w[i + 5] / 2;
++                }
+                 u64 bytes = clamp_bytes(w + i + 1, direct_ind_c, scan_drained);
+                 if (takes_drain(w + i + 1)) scan_drained = 0;
+                 scratch_bytes += bytes;
+@@ -287,6 +366,46 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+
+         // Acquire pooled indirect clamping scratch buffer.
+         u64 done_serial = mtl4_safe_done_serial();
++        mesh_indirect_capacity += mesh_indirect_singles / 2;
++        if (mesh_indirect_capacity > MESH_INDIRECT_BATCH_LIMIT) mesh_indirect_capacity = MESH_INDIRECT_BATCH_LIMIT;
++        // Optional scratch stays separate so allocation pressure cannot disable the ordinary clamp.
++        static id<MTLBuffer> mesh_indirect_pool[32];
++        static u64 mesh_indirect_serial[32];
++        struct mesh_indirect_batch mesh_indirect = {0};
++        id<MTLBuffer> mesh_indirect_storage = nil;
++        int mesh_indirect_slot = -1;
++        const size_t mesh_indirect_results_at = (size_t)mesh_indirect_capacity * sizeof(struct mesh_indirect_job);
++        if (mesh_indirect_capacity) {
++            const size_t want = mesh_indirect_results_at + (size_t)mesh_indirect_capacity * sizeof(struct mesh_indirect_result);
++            int free_slot = -1;
++            for (int i = 0; i < 32; ++i) {
++                if (mesh_indirect_serial[i] > done_serial) continue;
++                if (free_slot < 0) free_slot = i;
++                if (mesh_indirect_pool[i].length >= want) { free_slot = i; break; }
++            }
++            if (free_slot >= 0) {
++                if (mesh_indirect_pool[free_slot].length < want) {
++                    id<MTLBuffer> storage = [device newBufferWithLength:want
++                        options:MTLResourceStorageModeShared | MTLResourceHazardTrackingModeUntracked];
++                    if (storage) {
++                        if (mesh_indirect_pool[free_slot]) unresident(mesh_indirect_pool[free_slot]);
++                        make_resident(storage);
++                        mesh_indirect_pool[free_slot] = storage;
++                    }
++                }
++                if (mesh_indirect_pool[free_slot].length >= want) {
++                    mesh_indirect.plans = calloc((size_t)indirect, sizeof(*mesh_indirect.plans));
++                    if (mesh_indirect.plans) {
++                        mesh_indirect_slot = free_slot;
++                        mesh_indirect_storage = mesh_indirect_pool[free_slot];
++                        uint8_t *base = mesh_indirect_storage.contents;
++                        mesh_indirect.jobs = (struct mesh_indirect_job *)base;
++                        mesh_indirect.results = (struct mesh_indirect_result *)(base + mesh_indirect_results_at);
++                        mesh_indirect.capacity = (uint32_t)mesh_indirect_capacity;
++                    }
++                }
++            }
++        }
+         static id<MTLBuffer> m4_scratch_buf[32];
+         static u64 m4_scratch_serial[32];
+         static int m4_scratch_slot = 0;
+@@ -395,6 +514,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         if (!mtl4_wait_sem(mtl4_sem[slot], "submit_mtl4")) {
+             free(clamped_at);
+             free(rect_offs);
++            free(mesh_indirect.plans);
+             a->serial = last_serial;
+             a->ok = 1;
+             pthread_mutex_unlock(&submit_lock);
+@@ -405,6 +525,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          [alloc reset];
          [cb4 beginCommandBufferWithAllocator:alloc];
          int cb_open = 1, mid_committed = 0;
@@ -2847,7 +2958,7 @@ index fefe594..709a66b 100644
  
          // Size per-slot TLAB buffer (256 KiB baseline + stream bytes, min 1 MiB).
          size_t want_tlab = (size_t)(((tlab_bytes + (256ull << 10) + 262143ull) & ~262143ull));
-@@ -454,6 +493,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -454,6 +575,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          // Compute & render CPU shadow caches.
          u64 cur_cpipe = 0, cur_ch0 = 0, cur_ch1 = 0, previous_indirect_buffer = 0;
          struct bound_args compute_args = {0}, render_args[4] = {{0}};
@@ -2855,7 +2966,7 @@ index fefe594..709a66b 100644
          int cur_ctlab = 0;
          u64 cur_rpipe = 0, cur_rdstate = ~0ull, cur_rh[4][2] = {{0}};
          int cur_rtlab[4] = {0}, at_r_bound[4] = {0};
-@@ -493,6 +533,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -493,6 +615,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
  } while (0)
  #define M4_RESET_R() do { \
      cur_rpipe = 0; cur_rdstate = ~0ull; memset(cur_rh, 0, sizeof(cur_rh)); \
@@ -2863,7 +2974,7 @@ index fefe594..709a66b 100644
      memset(cur_rtlab, 0, sizeof(cur_rtlab)); memset(render_args, 0, sizeof(render_args)); \
      memset(at_r_bound, 0, sizeof(at_r_bound)); memset(vertex_slots, 0, sizeof(vertex_slots)); \
      has_info = false; \
-@@ -662,6 +703,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -662,6 +785,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
      os_unfair_lock_unlock(&residency_lock); \
      [cb4 endCommandBuffer]; \
      cb_open = 0; \
@@ -2872,7 +2983,7 @@ index fefe594..709a66b 100644
      int _mid_slot = slot; \
      dispatch_semaphore_t _mid_sem = mtl4_sem[_mid_slot]; \
      NSMutableArray *_mid_ret = cb_retain; cb_retain = nil; \
-@@ -681,6 +724,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -681,6 +806,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          atomic_fetch_sub(&cb_inflight, 1); \
          mtl4_slow_note("mid", _mid_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime); \
          atomic_store(&cb_last_done_ns, now_ns()); \
@@ -2880,7 +2991,7 @@ index fefe594..709a66b 100644
          int _fb_ok = (fb.error == nil); \
          if (fb.error) { \
              if (error_word) atomic_fetch_add(error_word, 1); \
-@@ -732,6 +776,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -732,6 +858,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
          // rest is encoded. The queue runs the parts in order, as for the other cuts within a submission.
          const u64 ec_ns = mtl4_early_commit_ns();
          u64 ec_began = ec_ns ? now_ns() : 0;
@@ -2890,7 +3001,7 @@ index fefe594..709a66b 100644
          // Main stream decode loop.
          while (at < a->words) {
              u64 header = w[at];
-@@ -907,7 +954,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -907,7 +1036,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                                  gt_n++; gt_cur = NULL;
                              }
                              BOOL more_splits = mtl4_pass_has_inpass_split(w, peek, a->words) ? YES : NO;
@@ -2899,7 +3010,7 @@ index fefe594..709a66b 100644
                              if (gt4_heap && gt_n < GT_MAX) {
                                  [cb4 writeTimestampIntoHeap:(id<MTL4CounterHeap>)gt4_heap atIndex:(NSUInteger)(2 * gt_n)];
                                  gt_cur = &gt_rec[gt_n]; memset(gt_cur, 0, sizeof(*gt_cur)); M4_GT_PRE();
-@@ -1214,11 +1261,23 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1214,11 +1343,23 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                              }
                              mtl4_dispatch_clamp_batch(ce4, at_c, scratch, jobs_off, ji);
                              if (profile_cpu) atomic_fetch_add(&ind_clamp_batches, 1);
@@ -2928,7 +3039,82 @@ index fefe594..709a66b 100644
                          }
                          off = clamped_at[k] ? clamped_at[k] : ~0ull;
                      }
-@@ -1713,9 +1772,25 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1322,7 +1463,47 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                     }
+                     break;
+                 }
+-                for (u64 r = 0; r < records; r++) {
++                u64 first_unpaired = 0;
++                if (o[0] == 3 && mesh_indirect.plans && mesh_pair.variant && at_r_bound[2]) {
++                    const struct mesh_indirect_plan plan = mesh_indirect.plans[k];
++                    struct mesh_pair_args next_args = mesh_pair.mesh;
++                    u64 consume = 0;
++                    if (plan.pairs && (records > 1 || mesh_indirect_next(mesh_pair, o, w + at + len,
++                            a->words - at - len, &next_args, &consume))) {
++                        const uint64_t plain_root = M4_TLAB(next_args.bytes, next_args.length);
++                        const MTLSize tg = MTLSizeMake((NSUInteger)o[8], (NSUInteger)o[9], (NSUInteger)o[10]);
++                        const u64 results_gpu = mesh_indirect_storage.gpuAddress + mesh_indirect_results_at;
++                        for (uint32_t j = 0; plain_root && j < plan.pairs; ++j) {
++                            const uint32_t pos = plan.first + j;
++                            const u64 gpu = results_gpu + pos * sizeof(struct mesh_indirect_result);
++                            uint8_t root[520];
++                            const size_t root_len = mesh_pair_root(root, next_args, gpu + offsetof(struct mesh_indirect_result, split));
++                            const u64 paired_root = M4_TLAB(root, root_len);
++                            if (!paired_root) break;
++                            [r4 setRenderPipelineState:mesh_pair.variant];
++                            [at_r2 setAddress:paired_root atIndex:2];
++                            M4_MESH_DIRTY_WAR(0);
++                            [r4 drawMeshThreadgroupsWithIndirectBuffer:gpu threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1)
++                                                            threadsPerMeshThreadgroup:tg];
++                            [r4 setRenderPipelineState:OBJ(cur_rpipe)];
++                            [at_r2 setAddress:plain_root atIndex:2];
++                            M4_MESH_DIRTY_WAR(0);
++                            [r4 drawMeshThreadgroupsWithIndirectBuffer:gpu + offsetof(struct mesh_indirect_result, tail)
++                                           threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1) threadsPerMeshThreadgroup:tg];
++                            mesh_indirect.results[pos].encoded = 1;
++                            cur_rtlab[2] = 0;
++                            first_unpaired += 2;
++                        }
++                        if (first_unpaired && records == 1) {
++                            r_draws++;
++                            FP_COUNT(fp_rp);
++                            mesh_pair.mesh = next_args;
++                            indirect_seen++;
++                            at += consume;
++                        }
++                    }
++                }
++                for (u64 r = first_unpaired; r < records; r++) {
+                     u64 rec = off + 20 * r;
+                     if (o[0] == 0 || (o[0] == 1 && rect_expanded_next)) {
+                         [r4 drawPrimitives:(MTLPrimitiveType)o[8] indirectBuffer:(sgpu + rec)];
+@@ -1710,12 +1891,51 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                         }
+                     }
+                 }
++                if ((pass_has & PASS_INDIRECT) && mesh_indirect.plans && mesh_indirect.used < mesh_indirect.capacity &&
++                    scratch && clamped_at && mesh_pair_depth_pass(o)) {
++                    id<MTLComputePipelineState> pair_pipeline = mesh_indirect_pipeline();
++                    if (pair_pipeline) {
++                        const uint32_t first = mesh_indirect.used;
++                        mesh_indirect_scan(&mesh_indirect, w, a->words, at + len, clamped_at, indirect, indirect_seen);
++                        const uint32_t pairs = mesh_indirect.used - first;
++                        if (pairs) {
++                            M4_PREP_DISPATCH();
++                            if (!ok) break;
++                            [ce4 barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch
++                                                 visibilityOptions:MTL4VisibilityOptionDevice | alias_vis];
++                            const u64 gpu = mesh_indirect_storage.gpuAddress;
++                            [ce4 setComputePipelineState:pair_pipeline];
++                            [at_c setAddress:gpu + first * sizeof(struct mesh_indirect_job) atIndex:0];
++                            [at_c setAddress:scratch.gpuAddress atIndex:1];
++                            [at_c setAddress:gpu + mesh_indirect_results_at + first * sizeof(struct mesh_indirect_result) atIndex:2];
++                            [ce4 dispatchThreads:MTLSizeMake(pairs, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
++                            ce4_stages_dirty |= MTLStageDispatch;
++                            M4_RESET_C();
++                        }
++                    }
++                }
                  M4_END_CE4();
                  BOOL will_split = (pass_has & PASS_UNKNOWN) ? mtl4_pass_has_inpass_split(w, at + len, a->words) != 0
                                                              : (pass_has & PASS_SPLITS) != 0;
@@ -2957,7 +3143,7 @@ index fefe594..709a66b 100644
                  if (gt4_heap && gt_n < GT_MAX) {
                      [cb4 writeTimestampIntoHeap:(id<MTL4CounterHeap>)gt4_heap atIndex:(NSUInteger)(2 * gt_n)];
                      gt_cur = &gt_rec[gt_n]; memset(gt_cur, 0, sizeof(*gt_cur)); M4_GT_PRE();
-@@ -1756,7 +1831,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1756,7 +1976,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                  cur_begin = o;
                  r_draws = 0;
                  if (fg_pass_capture_enabled() && !fg_temporal_seen) {
@@ -2966,19 +3152,13 @@ index fefe594..709a66b 100644
                      fg_pass_w = (NSUInteger)o[48];
                      fg_pass_h = (NSUInteger)o[49];
                      fg_pass_arr = o[51] > 1 ? (NSUInteger)o[51] : 1;
-@@ -1771,10 +1846,23 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1771,10 +1991,17 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                  if (len > 1 && o[0]) mtl4_alias_due_render = mtl4_alias_due_pass = 1;
                  break;
              case K_RENDER_PIPELINE:
 -                if (len != 3 || !r4) { ok = 0; break; }
 +                if ((len != 3 && len != 5) || !r4) { ok = 0; break; }
-+                mesh_pair.variant = nil;
-+                if (mesh_pairs && len == 5 && o[2] && cur_begin && cur_begin[40] &&
-+                    !cur_begin[44] && cur_begin[50] == 1 && cur_begin[51] == 1) {
-+                    bool depth_only = true;
-+                    for (int i = 0; i < 8; ++i) depth_only &= cur_begin[i * 5] == 0;
-+                    if (depth_only) mesh_pair.variant = OBJ(o[2]);
-+                }
++                mesh_pair.variant = mesh_pairs && len == 5 && o[2] && mesh_pair_depth_pass(cur_begin) ? OBJ(o[2]) : nil;
 +                mesh_pair.constants = len == 5 ? o[3] : 0;
                  m4q_note_work(M4Q_PIPE, o[0]);
                  fp_rp = o[0];
@@ -2992,7 +3172,7 @@ index fefe594..709a66b 100644
                  if (cur_rdstate != o[1]) {
                      [r4 setDepthStencilState:o[1] ? OBJ(o[1]) : default_depth];
                      cur_rdstate = o[1];
-@@ -1850,6 +1938,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1850,6 +2077,8 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                  u64 stage = o[0];
                  if (stage >= 4) { ok = 0; break; }
                  const void *bytes = (const void *)(uintptr_t)o[1];
@@ -3001,7 +3181,7 @@ index fefe594..709a66b 100644
                  if (reuse_args && cur_rtlab[stage]
                      && (!o[3] || cur_rh[stage][0] == o[3])
                      && (!o[4] || cur_rh[stage][1] == o[4])
-@@ -1947,6 +2037,42 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -1947,6 +2176,39 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                  m4q_note_work(M4Q_DRAW, 0);
                  render_dirty = 1; r_draws++;
                  FP_COUNT(fp_rp); FP_ADD(fp_rp, o[0] * o[1] * o[2]);
@@ -3015,13 +3195,10 @@ index fefe594..709a66b 100644
 +                        memcpy(table + 2, mesh_pair.mesh.bytes, bytes);
 +                        memcpy((uint8_t *)(table + 2) + bytes, next_args.bytes, bytes);
 +                        const uint64_t table_gpu = M4_TLAB(table, 8 + bytes * 2);
-+                        const size_t root_len = (size_t)next_args.length;
-+                        const size_t table_at = (root_len + 7u) & ~(size_t)7u;
-+                        uint8_t root[520] = {0};
-+                        memcpy(root, next_args.bytes, root_len);
-+                        memcpy(root + table_at, &table_gpu, sizeof(table_gpu));
-+                        const uint64_t merged_root = table_gpu ? M4_TLAB(root, table_at + 8) : 0;
-+                        const uint64_t next_root = merged_root ? M4_TLAB(next_args.bytes, root_len) : 0;
++                        uint8_t root[520];
++                        const size_t root_len = mesh_pair_root(root, next_args, table_gpu);
++                        const uint64_t merged_root = table_gpu ? M4_TLAB(root, root_len) : 0;
++                        const uint64_t next_root = merged_root ? M4_TLAB(next_args.bytes, next_args.length) : 0;
 +                        if (next_root) {
 +                            [r4 setRenderPipelineState:mesh_pair.variant];
 +                            [at_r2 setAddress:merged_root atIndex:2];
@@ -3044,7 +3221,7 @@ index fefe594..709a66b 100644
                  M4_MESH_DIRTY_WAR(0);
                  [r4 drawMeshThreadgroups:MTLSizeMake((NSUInteger)o[0], (NSUInteger)o[1], (NSUInteger)o[2])
               threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1)
-@@ -3018,7 +3144,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3018,7 +3280,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
  #endif
                      // Prefer inline MTL4FXTemporalScaler (zero cross-queue hops) unless FSR 4 is requested.
  #if WINMAC_HAVE_MTL4FX
@@ -3053,7 +3230,7 @@ index fefe594..709a66b 100644
                          id<MTLTexture> mfx_depth = depth_tex;
                          struct mfx_temporal_key want_mfx = want;
                          struct drop_args da;
-@@ -3163,6 +3289,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3163,6 +3425,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                                      gt_cur->pipe = GT_MFX_TEMPORAL; gt_cur->pipes = 1; gt_cur->last_pipe = GT_MFX_TEMPORAL;
                                  }
                                  [ts4 encodeToCommandBuffer:cb4];
@@ -3061,7 +3238,7 @@ index fefe594..709a66b 100644
                                  ts4.colorTexture = nil; ts4.depthTexture = nil;
                                  ts4.motionTexture = nil; ts4.outputTexture = nil;
                                  ts4.exposureTexture = nil; ts4.reactiveMaskTexture = nil;
-@@ -3346,7 +3473,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3346,7 +3609,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                              mfx_temporal.motionVectorScaleY = (isfinite(mvy) ? mvy : 1.0f) * env_mv_sign_y;
                              mfx_temporal.depthReversed = (uflags & 0x8ull) != 0 ? YES : NO;
                              mfx_temporal.preExposure = (isfinite(pre_exp) && pre_exp > 0.0f) ? pre_exp : 1.0f;
@@ -3072,7 +3249,7 @@ index fefe594..709a66b 100644
                              mfx_temporal.fence = nil; // Ordering handled by mtl4_xev shared event.
                              id<MTLCommandBuffer> mfx_cb = [queue commandBuffer];
                              mtl4_sync_to_m3(mfx_cb);
-@@ -3365,7 +3494,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3365,7 +3630,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                              previous_fsr4_m4 = encoded_fsr4;
                              previous_f4 = current_f4;
  #endif
@@ -3084,7 +3261,14 @@ index fefe594..709a66b 100644
                              mfx_temporal.colorTexture = nil; mfx_temporal.depthTexture = nil;
                              mfx_temporal.motionTexture = nil; mfx_temporal.outputTexture = nil;
                              mfx_temporal.exposureTexture = nil; mfx_temporal.reactiveMaskTexture = nil;
-@@ -3710,6 +3842,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+@@ -3704,17 +3972,22 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         M4_END_R4();
+         free(clamped_at);
+         free(rect_offs);
++        free(mesh_indirect.plans);
+
+         if (!ok) {
+             if (cb_open) {
                  [cb4 endCommandBuffer];
                  // Its barriers never run: what they were for is owed again.
                  mtl4_alias_due = mtl4_alias_due_cpass = mtl4_alias_due_render = mtl4_alias_due_pass = 1;
@@ -3094,7 +3278,27 @@ index fefe594..709a66b 100644
              }
              if (mid_committed) {
                  u64 err_serial = ++last_serial;
-@@ -3761,6 +3896,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+                 atomic_store_explicit(&mtl4_last_serial_pub, err_serial, memory_order_release);
+                 if (scratch_used_slot >= 0) m4_scratch_serial[scratch_used_slot] = err_serial;
++                if (mesh_indirect_slot >= 0) mesh_indirect_serial[mesh_indirect_slot] = err_serial;
+                 if (rt_used_slot >= 0) m4_rt_serial[rt_used_slot] = err_serial;
+                 if (event) [q4 signalEvent:event value:err_serial];
+             }
+@@ -3742,6 +4015,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         u64 serial = ++last_serial;
+         atomic_store_explicit(&mtl4_last_serial_pub, serial, memory_order_release);
+         if (scratch_used_slot >= 0) m4_scratch_serial[scratch_used_slot] = serial;
++        if (mesh_indirect_slot >= 0) mesh_indirect_serial[mesh_indirect_slot] = serial;
+         if (rt_used_slot >= 0) m4_rt_serial[rt_used_slot] = serial;
+
+         dispatch_semaphore_t done_sem = mtl4_sem[slot];
+@@ -3757,10 +4031,13 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+         uint32_t cb_qgen = m4q_epoch(M4Q_MAIN);
+         MTL4CommitOptions *opts = [MTL4CommitOptions new];
+         u64 end_commit_ns = now_ns();
++        const uint32_t indirect_pair_count = mesh_indirect.used;
++        const struct mesh_indirect_result *indirect_pair_results = mesh_indirect.results;
+         [opts addFeedbackHandler:^(id<MTL4CommitFeedback> fb) {
              atomic_fetch_sub(&cb_inflight, 1);
              mtl4_slow_note("submit", end_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime);
              atomic_store(&cb_last_done_ns, now_ns());
@@ -3102,6 +3306,14 @@ index fefe594..709a66b 100644
              int fb_ok = (fb.error == nil);
              if (fb.error) {
                  if (error_word) atomic_fetch_add(error_word, 1);
+@@ -3771,6 +4048,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
+             if (done_gth) mtl4_gt_account_and_release(done_gth, done_gtr, done_gtr ? done_gtn : 0);
+             free(done_gtr);
+             if (cb_post_done) { for (void (^blk)(int) in cb_post_done) blk(fb_ok); }
++            if (fb_ok && indirect_pair_count) mesh_indirect_report(indirect_pair_results, indirect_pair_count);
+             if (unres_list) { for (id<MTLAllocation> al in unres_list) unresident(al); }
+             defer_unresident_drain(sub4_defer_unres);
+             (void)cb_retain;
 diff --git a/tools/metal/bridge/mtl4-fx.h b/tools/metal/bridge/mtl4-fx.h
 index 1b3b02e..78fd86f 100644
 --- a/tools/metal/bridge/mtl4-fx.h
@@ -6096,10 +6308,10 @@ index 0000000..94043b9
 +"$dir/check"
 diff --git a/tools/macos/tests/mesh-draw-pairs.sh b/tools/macos/tests/mesh-draw-pairs.sh
 new file mode 100644
-index 0000000..52a8106
+index 0000000..d2286cb
 --- /dev/null
 +++ b/tools/macos/tests/mesh-draw-pairs.sh
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,242 @@
 +#!/bin/sh
 +# Exercise match boundaries and compare segmented mesh rendering on Metal 4.
 +set -eu
@@ -6110,6 +6322,7 @@ index 0000000..52a8106
 +    printf '#import <Foundation/Foundation.h>\n#import <Metal/Metal.h>\ntypedef uint64_t u64;\n'
 +    sed -nE 's/^    (K_[A-Z_]+) = ([0-9]+),.*/enum { \1 = \2 };/p' tools/macos/metal-bridge.sh
 +    printf '#include "%s"\n' "$PWD/tools/metal/bridge/mesh-draw-pairs.h"
++    printf '#include "%s"\n' "$PWD/tools/metal/bridge/mesh-indirect-pairs.h"
 +    cat <<'TEST'
 +#define CHECK(x) do { if (!(x)) { fprintf(stderr, "mesh pairs: %s\n", #x); return 1; } } while (0)
 +#define PACK(k, n) ((u64)(k) | (u64)(n) << 16)
@@ -6143,6 +6356,29 @@ index 0000000..52a8106
 +        next[7] = 3;
 +        next[8] = 2;
 +        CHECK(!mesh_pair_next(pair, first, next, words, &args, &consume));
++
++        u64 indirect[] = {
++            PACK(K_RENDER_PIPELINE, 5), 1, 2, 3, 8,
++            PACK(K_ARGS, 6), 2, (u64)(uintptr_t)first_args, sizeof(first_args), 13, 17,
++            PACK(K_INDIRECT, 17), 3, 5, 0, 12, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0,
++            PACK(K_ARGS, 6), 2, (u64)(uintptr_t)second_args, sizeof(second_args), 13, 17,
++            PACK(K_INDIRECT, 17), 3, 6, 0, 12, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0,
++            PACK(K_INDIRECT, 17), 3, 7, 0, 12, 5, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0,
++        };
++        const u64 clamped_offsets[] = {16, 48, 96};
++        struct mesh_indirect_plan plans[3] = {0};
++        struct mesh_indirect_job jobs[4];
++        struct mesh_indirect_result results[4];
++        struct mesh_indirect_batch batch = {jobs, results, plans, 0, 4};
++        mesh_indirect_scan(&batch, indirect, sizeof(indirect) / sizeof(*indirect), 0, clamped_offsets, 3, 0);
++        CHECK(batch.used == 3 && plans[0].pairs == 1 && plans[1].pairs == 0 && plans[2].pairs == 2);
++        CHECK(jobs[0].first == 16 && jobs[0].second == 48 && jobs[2].first == 136 && jobs[2].second == 156);
++        CHECK(results[0].constants[0] == 7 && results[0].constants[2] == 11);
++        indirect[28] = PACK(K_BARRIER, 6);
++        memset(plans, 0, sizeof(plans));
++        batch.used = 0;
++        mesh_indirect_scan(&batch, indirect, sizeof(indirect) / sizeof(*indirect), 0, clamped_offsets, 3, 0);
++        CHECK(batch.used == 0);
 +
 +        id<MTLDevice> d = MTLCreateSystemDefaultDevice();
 +        if (![d respondsToSelector:@selector(newMTL4CommandQueue)] || ![d supportsFamily:MTLGPUFamilyMetal4]) {
@@ -6194,32 +6430,67 @@ index 0000000..52a8106
 +        id<MTL4ArgumentTable> bind = [d newArgumentTableWithDescriptor:layout error:&error];
 +        CHECK(queue && allocator && event && fence && ds && bind);
 +
++        id<MTLLibrary> compute_library = [d newLibraryWithSource:[NSString stringWithUTF8String:MESH_INDIRECT_SOURCE]
++                                                           options:nil error:&error];
++        if (!compute_library) NSLog(@"%@", error);
++        CHECK(compute_library);
++        id<MTLComputePipelineState> compute_pipeline = [d newComputePipelineStateWithFunction:
++            [compute_library newFunctionWithName:@"mesh_indirect_pairs"] error:&error];
++        CHECK(compute_pipeline);
++        id<MTL4ArgumentTable> compute_bind = [d newArgumentTableWithDescriptor:layout error:&error];
++        const uint32_t clamped[3][5] = {{2,1,1}, {3,1,1}, {512,0,1}};
++        const struct mesh_indirect_job gpu_jobs[] = {{0,20,1024,0}, {0,20,4,0}, {40,20,1024,0}};
++        id<MTLBuffer> clamp_input = [d newBufferWithBytes:clamped length:sizeof(clamped) options:MTLResourceStorageModeShared];
++        id<MTLBuffer> job_input = [d newBufferWithBytes:gpu_jobs length:sizeof(gpu_jobs) options:MTLResourceStorageModeShared];
++        id<MTLBuffer> gpu_output = [d newBufferWithLength:3 * sizeof(struct mesh_indirect_result)
++                                                  options:MTLResourceStorageModeShared];
++        CHECK(clamp_input && job_input && gpu_output && compute_bind);
++        struct mesh_indirect_result *packets = gpu_output.contents;
++        memset(packets, 0, gpu_output.length);
++        for (int i = 0; i < 3; ++i) {
++            packets[i].stride = 4;
++            packets[i].constants[0] = 2;
++            packets[i].constants[1] = 5;
++        }
++
 +        enum { W = 128, H = 64, BYTES = W * H * sizeof(float) };
 +        MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:
 +            MTLPixelFormatDepth32Float width:W height:H mipmapped:NO];
 +        desc.usage = MTLTextureUsageRenderTarget; desc.storageMode = MTLStorageModePrivate;
 +        id<MTLTexture> tex = [d newTextureWithDescriptor:desc];
-+        id<MTLBuffer> out[2], input[3];
++        id<MTLBuffer> out[4], input[3];
 +        const uint32_t values[3][4] = { {2}, {5}, {2, 4, 2, 5} };
 +        id<MTLResidencySet> residency = [d newResidencySetWithDescriptor:[MTLResidencySetDescriptor new] error:&error];
 +        CHECK(tex && residency);
 +        [residency addAllocation:tex];
++        [residency addAllocation:clamp_input]; [residency addAllocation:job_input]; [residency addAllocation:gpu_output];
 +        for (int i = 0; i < 3; ++i) {
 +            input[i] = [d newBufferWithBytes:values[i] length:sizeof(values[i]) options:MTLResourceStorageModeShared];
 +            CHECK(input[i]);
 +            [residency addAllocation:input[i]];
 +        }
-+        for (int i = 0; i < 2; ++i) {
++        for (int i = 0; i < 4; ++i) {
 +            out[i] = [d newBufferWithLength:BYTES options:MTLResourceStorageModeShared];
 +            CHECK(out[i]);
 +            [residency addAllocation:out[i]];
 +        }
 +        [residency commit]; [queue addResidencySet:residency];
 +
-+        for (int version = 0; version < 2; ++version) {
++        for (int version = 0; version < 4; ++version) {
 +            [allocator reset];
 +            id<MTL4CommandBuffer> cb = [d newCommandBuffer];
 +            [cb beginCommandBufferWithAllocator:allocator];
++            if (version == 2) {
++                id<MTL4ComputeCommandEncoder> compute = [cb computeCommandEncoder];
++                [compute setComputePipelineState:compute_pipeline];
++                [compute_bind setAddress:job_input.gpuAddress atIndex:0];
++                [compute_bind setAddress:clamp_input.gpuAddress atIndex:1];
++                [compute_bind setAddress:gpu_output.gpuAddress atIndex:2];
++                [compute setArgumentTable:compute_bind];
++                [compute dispatchThreads:MTLSizeMake(3, 1, 1) threadsPerThreadgroup:MTLSizeMake(32, 1, 1)];
++                [compute updateFence:fence afterEncoderStages:MTLStageDispatch];
++                [compute endEncoding];
++            }
 +            MTL4RenderPassDescriptor *pass = [MTL4RenderPassDescriptor new];
 +            pass.depthAttachment.texture = tex;
 +            pass.depthAttachment.loadAction = MTLLoadActionClear;
@@ -6227,10 +6498,22 @@ index 0000000..52a8106
 +            pass.depthAttachment.clearDepth = 1.0;
 +            id<MTL4RenderCommandEncoder> render = [cb renderCommandEncoderWithDescriptor:pass];
 +            CHECK(render);
-+            [render setRenderPipelineState:pipelines[version]];
++            if (version == 2) [render waitForFence:fence beforeEncoderStages:MTLStageMesh];
++            [render setRenderPipelineState:pipelines[version != 0]];
 +            [render setDepthStencilState:ds];
 +            [render setArgumentTable:bind atStages:MTLRenderStageMesh];
-+            for (int draw = 0; draw < (version ? 1 : 2); ++draw) {
++            if (version >= 2) {
++                const uint64_t packet = gpu_output.gpuAddress + (version - 2) * sizeof(struct mesh_indirect_result);
++                [bind setAddress:packet + offsetof(struct mesh_indirect_result, split) atIndex:2];
++                [bind setAddress:input[0].gpuAddress atIndex:30];
++                [render drawMeshThreadgroupsWithIndirectBuffer:packet
++                    threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1) threadsPerMeshThreadgroup:MTLSizeMake(1, 1, 1)];
++                [render setRenderPipelineState:pipelines[0]];
++                [bind setAddress:input[1].gpuAddress atIndex:2];
++                [bind setAddress:input[1].gpuAddress atIndex:30];
++                [render drawMeshThreadgroupsWithIndirectBuffer:packet + offsetof(struct mesh_indirect_result, tail)
++                    threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1) threadsPerMeshThreadgroup:MTLSizeMake(1, 1, 1)];
++            } else for (int draw = 0; draw < (version ? 1 : 2); ++draw) {
 +                [bind setAddress:input[version ? 2 : draw].gpuAddress atIndex:2];
 +                [bind setAddress:input[draw].gpuAddress atIndex:30];
 +                [render drawMeshThreadgroups:MTLSizeMake(version ? 5 : 2 + draw, 1, 1)
@@ -6258,7 +6541,12 @@ index 0000000..52a8106
 +            return 1;
 +        }
 +        CHECK(!memcmp(out[0].contents, out[1].contents, BYTES));
-+        printf("mesh pairs: Metal 4 depth is byte-identical across %u drawn pixels\n", covered);
++        CHECK(!memcmp(out[0].contents, out[2].contents, BYTES));
++        CHECK(!memcmp(out[0].contents, out[3].contents, BYTES));
++        CHECK(packets[0].front[0] == 5 && packets[0].tail[0] == 0 && packets[0].split == 2 && packets[0].combined);
++        CHECK(packets[1].front[0] == 2 && packets[1].tail[0] == 3 && packets[1].split == 2 && !packets[1].combined);
++        CHECK(packets[2].front[0] == 3 && packets[2].tail[0] == 0 && packets[2].split == 0 && !packets[2].combined);
++        printf("mesh pairs: Metal 4 direct, indirect and overflow depth are byte-identical across %u drawn pixels\n", covered);
 +        return 0;
 +    }
 +}
@@ -6581,10 +6869,10 @@ index 0000000..20e9ba2
 +}
 diff --git a/tools/metal/bridge/mesh-draw-pairs.h b/tools/metal/bridge/mesh-draw-pairs.h
 new file mode 100644
-index 0000000..71ddf08
+index 0000000..80c6600
 --- /dev/null
 +++ b/tools/metal/bridge/mesh-draw-pairs.h
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,76 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// The draw-table idea is adapted from earlier GPL-3.0-or-later code (see NOTICE).
 +
@@ -6600,6 +6888,39 @@ index 0000000..71ddf08
 +    struct mesh_pair_args mesh;
 +};
 +
++static bool mesh_pair_depth_pass(const u64 *pass)
++{
++    if (!pass || !pass[40] || pass[44] || pass[50] != 1 || pass[51] != 1) return false;
++    for (int i = 0; i < 8; ++i) if (pass[i * 5]) return false;
++    return true;
++}
++
++static bool mesh_pair_args_usable(struct mesh_pair pair)
++{
++    return pair.mesh.bytes && pair.mesh.length && pair.mesh.length <= 512 &&
++           pair.constants <= pair.mesh.length && pair.constants <= 256;
++}
++
++static bool mesh_pair_same_resources(struct mesh_pair pair, struct mesh_pair_args second)
++{
++    if (!second.bytes || second.length != pair.mesh.length ||
++        second.heaps[0] != pair.mesh.heaps[0] || second.heaps[1] != pair.mesh.heaps[1]) return false;
++    const size_t constants = (size_t)pair.constants;
++    return !memcmp((const uint8_t *)pair.mesh.bytes + constants, (const uint8_t *)second.bytes + constants,
++                   (size_t)pair.mesh.length - constants);
++}
++
++static const u64 *mesh_pair_peek_args(
++    struct mesh_pair_args *args, const u64 *next, u64 *remaining)
++{
++    if (*remaining >= 6 && (next[0] & 0xffffffffu) == ((6u << 16) | K_ARGS) && next[1] == 2) {
++        *args = (struct mesh_pair_args){ (const void *)(uintptr_t)next[2], next[3], {next[4], next[5]} };
++        *remaining -= 6;
++        return next + 6;
++    }
++    return next;
++}
++
 +// Only adjacent direct draws in the same pass. Reject all intervening work
 +// other than rebinding the same resources and replacing root constants.
 +static const u64 *mesh_pair_next(
@@ -6607,30 +6928,179 @@ index 0000000..71ddf08
 +    struct mesh_pair_args *second, u64 *consume)
 +{
 +    const u64 limit = 65535;
-+    if (!first[0] || first[0] > limit || first[1] != 1 || first[2] != 1 ||
-+        !pair.mesh.bytes || !pair.mesh.length || pair.mesh.length > 512 ||
-+        pair.constants > pair.mesh.length || pair.constants > 256)
++    if (!first[0] || first[0] > limit || first[1] != 1 || first[2] != 1 || !mesh_pair_args_usable(pair))
 +        return NULL;
 +    *second = pair.mesh;
-+    *consume = 0;
-+    if (remaining >= 6 && (next[0] & 0xffffffffu) == ((6u << 16) | K_ARGS) && next[1] == 2) {
-+        *second = (struct mesh_pair_args){ (const void *)(uintptr_t)next[2], next[3], {next[4], next[5]} };
-+        *consume = 6;
-+        next += 6;
-+        remaining -= 6;
-+    }
-+    if (remaining < 7 || (next[0] & 0xffffffffu) != ((7u << 16) | K_DRAW_MESH)) return NULL;
-+    const u64 *draw = next + 1;
++    const u64 *command = mesh_pair_peek_args(second, next, &remaining);
++    if (remaining < 7 || (command[0] & 0xffffffffu) != ((7u << 16) | K_DRAW_MESH)) return NULL;
++    const u64 *draw = command + 1;
 +    if (!draw[0] || draw[0] > limit - first[0] || draw[1] != 1 || draw[2] != 1 ||
 +        memcmp(draw + 3, first + 3, 3 * sizeof(u64))) return NULL;
-+    if (!second->bytes || second->length != pair.mesh.length ||
-+        second->heaps[0] != pair.mesh.heaps[0] || second->heaps[1] != pair.mesh.heaps[1]) return NULL;
-+    const size_t constants = (size_t)pair.constants;
-+    if (memcmp((const uint8_t *)pair.mesh.bytes + constants, (const uint8_t *)second->bytes + constants,
-+               (size_t)pair.mesh.length - constants))
-+        return NULL;
-+    *consume += 7;
++    if (!mesh_pair_same_resources(pair, *second)) return NULL;
++    *consume = (u64)(command - next) + 7;
 +    return draw;
++}
++
++static size_t mesh_pair_root(void *root, struct mesh_pair_args args, uint64_t table_gpu)
++{
++    const size_t table_at = ((size_t)args.length + 7u) & ~(size_t)7u;
++    memset(root, 0, table_at + sizeof(table_gpu));
++    memcpy(root, args.bytes, (size_t)args.length);
++    memcpy((uint8_t *)root + table_at, &table_gpu, sizeof(table_gpu));
++    return table_at + sizeof(table_gpu);
++}
+diff --git a/tools/metal/bridge/mesh-indirect-pairs.h b/tools/metal/bridge/mesh-indirect-pairs.h
+new file mode 100644
+index 0000000..921fccc
+--- /dev/null
++++ b/tools/metal/bridge/mesh-indirect-pairs.h
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The GPU draw-table preparation follows earlier GPL code (see NOTICE).
++
++enum { MESH_INDIRECT_PAIR_LIMIT = 1024, MESH_INDIRECT_BATCH_LIMIT = 2048 };
++
++struct mesh_indirect_job {
++    uint32_t first, second, limit, padding;
++};
++
++struct __attribute__((aligned(16))) mesh_indirect_result {
++    uint32_t front[3], tail[3];
++    uint32_t split, stride;
++    uint32_t constants[2 * 64];
++    uint32_t combined, encoded;
++};
++_Static_assert(offsetof(struct mesh_indirect_result, split) == 24, "mesh draw table offset");
++_Static_assert(offsetof(struct mesh_indirect_result, combined) == 544, "GPU result offset");
++_Static_assert(sizeof(struct mesh_indirect_result) == 560, "GPU result stride");
++
++// Use the original limiter's output, including its count-buffer and shared
++// work-budget decisions. An oversized aggregate keeps the original two grids.
++// The front always uses the paired shader, whose first segment is identical
++// to an ordinary draw. The tail uses the regular shader and is empty on a join.
++static const char *MESH_INDIRECT_SOURCE =
++    "#include <metal_stdlib>\n"
++    "using namespace metal;\n"
++    "struct Job { uint first, second, limit, padding; };\n"
++    "struct alignas(16) Result { uint front[3], tail[3], split, stride, constants[128], combined, encoded; };\n"
++    "kernel void mesh_indirect_pairs(device const Job *jobs [[buffer(0)]],\n"
++    "                                device const uchar *clamped [[buffer(1)]],\n"
++    "                                device Result *results [[buffer(2)]],\n"
++    "                                uint i [[thread_position_in_grid]]) {\n"
++    "    Job job = jobs[i];\n"
++    "    device const uint *first = (device const uint *)(clamped + job.first);\n"
++    "    device const uint *second = (device const uint *)(clamped + job.second);\n"
++    "    uint a = first[1] && first[2] ? first[0] : 0u;\n"
++    "    uint b = second[1] && second[2] ? second[0] : 0u;\n"
++    "    bool fits = a <= job.limit && b <= job.limit - a;\n"
++    "    device Result &r = results[i];\n"
++    "    r.split = a;\n"
++    "    r.front[0] = fits ? a + b : a; r.front[1] = r.front[2] = 1u;\n"
++    "    r.tail[0] = fits ? 0u : b; r.tail[1] = r.tail[2] = 1u;\n"
++    "    r.combined = fits && a && b;\n"
++    "}\n";
++
++struct mesh_indirect_plan {
++    uint32_t first, pairs;
++};
++
++struct mesh_indirect_batch {
++    struct mesh_indirect_job *jobs;
++    struct mesh_indirect_result *results;
++    struct mesh_indirect_plan *plans;
++    uint32_t used, capacity;
++};
++
++static bool mesh_indirect_record(const u64 *o)
++{
++    return o[0] == 3 && o[4] != 0 && o[1] != 0;
++}
++
++static const u64 *mesh_indirect_next(
++    struct mesh_pair pair, const u64 *first, const u64 *next, u64 remaining,
++    struct mesh_pair_args *second, u64 *consume)
++{
++    if (!mesh_indirect_record(first) || first[4] != 1 || !mesh_pair_args_usable(pair)) return NULL;
++    *second = pair.mesh;
++    const u64 *command = mesh_pair_peek_args(second, next, &remaining);
++    if (remaining < 17 || (command[0] & 0xffffffffu) != ((17u << 16) | K_INDIRECT)) return NULL;
++    const u64 *draw = command + 1;
++    if (!mesh_indirect_record(draw) || draw[4] != 1 ||
++        memcmp(draw + 8, first + 8, 3 * sizeof(u64)) || !mesh_pair_same_resources(pair, *second)) return NULL;
++    *consume = (u64)(command - next) + 17;
++    return draw;
++}
++
++static bool mesh_indirect_add(
++    struct mesh_indirect_batch *batch, struct mesh_pair pair, struct mesh_pair_args second, u64 first, u64 tail)
++{
++    if (!first || !tail || first > UINT32_MAX || tail > UINT32_MAX || batch->used == batch->capacity) return false;
++    const uint32_t pos = batch->used++;
++    batch->jobs[pos] = (struct mesh_indirect_job){(uint32_t)first, (uint32_t)tail, MESH_INDIRECT_PAIR_LIMIT, 0};
++    struct mesh_indirect_result *out = &batch->results[pos];
++    memset(out, 0, sizeof(*out));
++    out->stride = (uint32_t)pair.constants;
++    memcpy(out->constants, pair.mesh.bytes, (size_t)pair.constants);
++    memcpy((uint8_t *)out->constants + pair.constants, second.bytes, (size_t)pair.constants);
++    return true;
++}
++
++// Runs after the ordinary clamp prepass. Stop at a boundary whose resource or
++// encoder effects are outside this scan. No pair crosses a state change.
++static void mesh_indirect_scan(
++    struct mesh_indirect_batch *batch, const u64 *words, u64 size, u64 at,
++    const u64 *clamped, u64 indirect_count, u64 k)
++{
++    struct mesh_pair pair = {0};
++    bool variant = false;
++    while (at < size && batch->used < batch->capacity) {
++        const u64 op = words[at] & 0xffff, len = (words[at] >> 16) & 0xffff;
++        if (!len || len > size - at) return;
++        const u64 *o = words + at + 1;
++        switch (op) {
++        case K_RENDER_PIPELINE:
++            variant = len == 5 && o[0] && o[2];
++            pair.constants = variant ? o[3] : 0;
++            break;
++        case K_ARGS:
++            if (len != 6) return;
++            if (o[0] == 2) pair.mesh = (struct mesh_pair_args){(const void *)(uintptr_t)o[1], o[2], {o[3], o[4]}};
++            break;
++        case K_INDIRECT:
++            if (len != 17 || k >= indirect_count || o[0] == 2) return;
++            if (variant && clamped[k] && mesh_indirect_record(o) && mesh_pair_args_usable(pair)) {
++                const uint32_t first = batch->used;
++                if (o[4] == 1) {
++                    struct mesh_pair_args second;
++                    u64 consume;
++                    if (k + 1 < indirect_count &&
++                        mesh_indirect_next(pair, o, words + at + len, size - at - len, &second, &consume) &&
++                        mesh_indirect_add(batch, pair, second, clamped[k], clamped[k + 1])) {
++                        batch->plans[k] = (struct mesh_indirect_plan){first, 1};
++                        pair.mesh = second;
++                        at += consume;
++                        k++;
++                    }
++                } else {
++                    // This command reuses one binding for all its records.
++                    for (u64 j = 0; j + 1 < o[4]; j += 2) {
++                        const u64 offset = clamped[k] + j * 20;
++                        if (!mesh_indirect_add(batch, pair, pair.mesh, offset, offset + 20)) break;
++                    }
++                    batch->plans[k] = (struct mesh_indirect_plan){first, batch->used - first};
++                }
++            }
++            k++;
++            break;
++        case K_RASTER: case K_VIEWPORTS: case K_SCISSORS: case K_BLEND_COLOR:
++        case K_STENCIL_REF: case K_VERTEX_BUFFERS: case K_DRAW: case K_DRAW_INDEXED:
++        case K_DRAW_MESH: case K_DRAW_GEOMETRY:
++            break;
++        default:
++            return;
++        }
++        at += len;
++    }
 +}
 diff --git a/tools/metal/bridge/mfx-temporal-clamp.h b/tools/metal/bridge/mfx-temporal-clamp.h
 new file mode 100644
