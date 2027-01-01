@@ -23,8 +23,7 @@ The menu changes the launcher’s interface and its own messages. The game and V
 
 ## Graphics presets
 
-### ViceMac
-
+### MetalBridge Native
 Select your prepared ViceMac checkout in the engine picker. MetalBridge starts the existing Rosetta
 engine, Metal bridge and Wine prefix through ViceMac’s launch script.
 
