@@ -11,7 +11,7 @@
 "preset.quality.name" = "Qualità";
 "preset.quality.description" = "Più definizione a schermo";
 "preset.m1-max-quality.name" = "M1 Max Qualità";
-"preset.m1-max-quality.description" = "ViceMac · 720p SDR · generazione 3×";
+"preset.m1-max-quality.description" = "720p SDR · generazione 3×";
 "preset.custom.name" = "Personalizzato";
 "preset.custom.description" = "Risoluzione e scala manuali";
 "launch.heading" = "Avvio";
@@ -98,11 +98,11 @@
 "error.engineFolder" = "La cartella del motore non è disponibile.";
 "error.gameVolume" = "Il volume del gioco non è disponibile.";
 "error.gameFile" = "Scegli un file .exe leggibile.";
-"error.gameNotEngine" = "Scegli l’eseguibile del gioco. victory.exe è il motore.";
+"error.gameNotEngine" = "Scegli l’eseguibile dalla tua installazione del gioco.";
 "error.pathBackslash" = "Il percorso contiene una barra inversa.";
-"error.viceMacEngine" = "Scegli una copia di ViceMac già configurata.";
-"error.viceMacLaunch" = "ViceMac si è fermato. Consulta %@.";
-"error.preparedEngine" = "Scegli la cartella di un motore VIctory ARM64 già preparato.";
+"error.viceMacEngine" = "Scegli una cartella MetalBridge Native già configurata.";
+"error.viceMacLaunch" = "MetalBridge Native si è fermato. Consulta %@.";
+"error.preparedEngine" = "Scegli una cartella MetalBridge ARM64 già configurata.";
 "error.wineMissing" = "Nel motore manca Wine ARM64.";
 "error.runtimeMissing" = "Il motore non include il runtime %@.";
 "error.prewarmUnsupported" = "Questo motore non supporta la preparazione anticipata degli shader.";
@@ -117,17 +117,17 @@
 "error.recommendedProfile" = "Nel motore manca la configurazione Consigliato.";
 "error.framegenUnsupported" = "Il motore selezionato non supporta la generazione dei fotogrammi.";
 "error.framegen4Unsupported" = "La generazione 4× richiede un bridge Metal 4 compatibile e MetalFX temporale.";
-"engine.install" = "Installa il motore incluso";
-"engine.use" = "Usa il motore incluso";
+"engine.install" = "Installa MetalBridge ARM64";
+"engine.use" = "Usa MetalBridge ARM64";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
 "engine.chooseToolkit" = "Seleziona il DMG del Game Porting Toolkit 4.0 beta 4 o successivo scaricato da Apple.";
 "engine.checking" = "Verifica del motore incluso…";
-"engine.unpacking" = "Estrazione del motore VIctory…";
+"engine.unpacking" = "Estrazione del motore MetalBridge ARM64…";
 "engine.addingToolkit" = "Importazione dei componenti dal toolkit Apple…";
 "engine.testing" = "Inizializzazione di Wine e verifica del motore…";
-"engine.ready" = "VIctory è installato e pronto.";
+"engine.ready" = "MetalBridge ARM64 è installato e pronto.";
 "error.toolkitInvalid" = "Scegli un DMG del Game Porting Toolkit compatibile scaricato da Apple.";
-"error.engineBundleMissing" = "In questa build manca il pacchetto del motore VIctory.";
+"error.engineBundleMissing" = "In questa build manca il pacchetto del motore MetalBridge ARM64.";
 "error.engineBundleInvalid" = "Il controllo di integrità del motore incluso è fallito.";
 "error.engineSetupFailed" = "Installazione del motore non riuscita. Apri Dettagli per l’output dell’installatore.";
 
@@ -135,9 +135,8 @@
 "preset.m1-max-performance.description" = "720p · generazione 3× · meno dettaglio a distanza";
 "preset.m1-max-detail.name" = "M1 Max Dettaglio";
 "preset.m1-max-detail.description" = "936p · generazione 3×";
-"preset.vicemac-standard.name" = "ViceMac Standard";
+"preset.vicemac-standard.name" = "MetalBridge Standard";
 "preset.vicemac-standard.description" = "1080p · upscaling automatico";
-"vice.open" = "Apri ViceMac";
 "vice.reset" = "Usa valori del preset";
 "vice.picture" = "Immagine";
 "vice.world" = "Mondo e texture";
@@ -221,3 +220,6 @@
 "library.parameters" = "Parametri";
 "library.engineMismatch" = "Seleziona il motore corrispondente per applicare questo preset.";
 "library.community" = "Sfoglia i preset della community";
+"engine.useNative" = "Usa MetalBridge Native";
+"engine.folderSelected" = "Cartella del motore selezionata";
+"engine.openFolder" = "Apri cartella del motore";

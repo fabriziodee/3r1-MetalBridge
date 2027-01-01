@@ -11,7 +11,7 @@
 "preset.quality.name" = "Calidad";
 "preset.quality.description" = "Más definición de imagen";
 "preset.m1-max-quality.name" = "M1 Max Calidad";
-"preset.m1-max-quality.description" = "ViceMac · 720p SDR · generación 3×";
+"preset.m1-max-quality.description" = "720p SDR · generación 3×";
 "preset.custom.name" = "Personalizado";
 "preset.custom.description" = "Resolución y escala manuales";
 "launch.heading" = "Inicio";
@@ -98,11 +98,11 @@
 "error.engineFolder" = "La carpeta del motor no está disponible.";
 "error.gameVolume" = "El volumen del juego no está disponible.";
 "error.gameFile" = "Selecciona un archivo .exe que se pueda leer.";
-"error.gameNotEngine" = "Selecciona el ejecutable del juego. victory.exe es el motor.";
+"error.gameNotEngine" = "Selecciona el ejecutable de tu instalación del juego.";
 "error.pathBackslash" = "La ruta contiene una barra inversa.";
-"error.viceMacEngine" = "Elige una instalación preparada de ViceMac.";
-"error.viceMacLaunch" = "ViceMac se ha detenido. Consulta %@.";
-"error.preparedEngine" = "Selecciona la carpeta de un motor VIctory ARM64 ya preparado.";
+"error.viceMacEngine" = "Elige una carpeta de MetalBridge Native ya configurada.";
+"error.viceMacLaunch" = "MetalBridge Native se ha detenido. Consulta %@.";
+"error.preparedEngine" = "Elige una carpeta de MetalBridge ARM64 ya configurada.";
 "error.wineMissing" = "Falta Wine ARM64 en el motor.";
 "error.runtimeMissing" = "Falta el entorno de ejecución %@ en el motor.";
 "error.prewarmUnsupported" = "Este motor no admite la preparación de sombreadores antes del inicio.";
@@ -117,17 +117,17 @@
 "error.recommendedProfile" = "Falta la configuración Recomendada en el motor.";
 "error.framegenUnsupported" = "El motor seleccionado no admite la generación de fotogramas.";
 "error.framegen4Unsupported" = "La generación 4× requiere un puente Metal 4 compatible y MetalFX temporal.";
-"engine.install" = "Instalar motor incluido";
-"engine.use" = "Usar motor incluido";
+"engine.install" = "Instalar MetalBridge ARM64";
+"engine.use" = "Usar MetalBridge ARM64";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
 "engine.chooseToolkit" = "Selecciona el DMG de Game Porting Toolkit 4.0 beta 4 o posterior descargado de Apple.";
 "engine.checking" = "Verificando el motor incluido…";
-"engine.unpacking" = "Descomprimiendo el motor VIctory…";
+"engine.unpacking" = "Descomprimiendo el motor MetalBridge ARM64…";
 "engine.addingToolkit" = "Importando los componentes de tu kit de Apple…";
 "engine.testing" = "Inicializando Wine y verificando el motor…";
-"engine.ready" = "VIctory está instalado y listo.";
+"engine.ready" = "MetalBridge ARM64 está instalado y listo.";
 "error.toolkitInvalid" = "Selecciona un DMG compatible de Game Porting Toolkit descargado de Apple.";
-"error.engineBundleMissing" = "A esta versión le falta el paquete del motor VIctory.";
+"error.engineBundleMissing" = "A esta versión le falta el paquete del motor MetalBridge ARM64.";
 "error.engineBundleInvalid" = "Falló la comprobación de integridad del motor incluido.";
 "error.engineSetupFailed" = "La instalación del motor falló. Abre Detalles para ver la salida del instalador.";
 
@@ -135,9 +135,8 @@
 "preset.m1-max-performance.description" = "720p · generación 3× · menos detalle a distancia";
 "preset.m1-max-detail.name" = "M1 Max Detalle";
 "preset.m1-max-detail.description" = "936p · generación 3×";
-"preset.vicemac-standard.name" = "ViceMac Estándar";
+"preset.vicemac-standard.name" = "MetalBridge Estándar";
 "preset.vicemac-standard.description" = "1080p · escalado automático";
-"vice.open" = "Abrir ViceMac";
 "vice.reset" = "Usar valores del perfil";
 "vice.picture" = "Imagen";
 "vice.world" = "Mundo y texturas";
@@ -221,3 +220,6 @@
 "library.parameters" = "Parámetros";
 "library.engineMismatch" = "Selecciona el motor correspondiente para aplicar este perfil.";
 "library.community" = "Ver perfiles de la comunidad";
+"engine.useNative" = "Usar MetalBridge Native";
+"engine.folderSelected" = "Carpeta del motor seleccionada";
+"engine.openFolder" = "Abrir carpeta del motor";

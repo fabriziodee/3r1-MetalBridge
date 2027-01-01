@@ -53,7 +53,7 @@ enum EngineSwitches {
             }
         }
         return keys.sorted().map {
-            EngineSwitch(key: $0, name: $0, summary: "", group: "VIctory", values: "",
+            EngineSwitch(key: $0, name: $0, summary: "", group: "MetalBridge ARM64", values: "",
                          default: "", needs: nil, effect: nil)
         }
     }

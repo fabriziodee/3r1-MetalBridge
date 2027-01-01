@@ -133,7 +133,7 @@ engine=$(cd -- "$engine_argument" && pwd -P) || fail error.engineFolder 'The eng
 read_engine_overrides
 if [[ "$vice_mode" == 1 ]]; then
     vice_launcher="$engine/tools/macos/repro-native.sh"
-    [[ -x "$vice_launcher" ]] || fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
+    [[ -x "$vice_launcher" ]] || fail error.viceMacEngine 'Choose a prepared MetalBridge Native engine folder.'
     validate_vice_options
     resolve_vice_profile "$engine"
 else
@@ -159,7 +159,7 @@ fi
 game_dir=$(cd -- "$(dirname -- "$game_argument")" && pwd -P) || fail error.gameVolume 'The game volume is unavailable.'
 game="$game_dir/$(basename -- "$game_argument")"
 [[ -f "$game" && -r "$game" && "$game" == *.exe ]] || fail error.gameFile 'Choose a readable .exe file.'
-[[ ${game##*/} != victory.exe ]] || fail error.gameNotEngine 'Choose the game executable. victory.exe is the engine.'
+[[ ${game##*/} != victory.exe ]] || fail error.gameNotEngine 'The engine is already selected. Choose the executable from your game installation.'
 [[ "$game" != *\\* ]] || fail error.pathBackslash 'The path contains a backslash.'
 # Some installations expose the executable under exe/ and the assets in its parent.
 # Use the existing root entry when available. Leave both directories untouched.
@@ -177,7 +177,7 @@ if [[ "$vice_mode" == 1 ]]; then
     [[ -x "$vice_wine/wine" && -x "$vice_wine/wineserver" &&
        -s "$vice_bridge/x86_64-windows/winmac_metal.dll" && -s "$vice_bridge/x86_64-unix/winmac_metal.so" &&
        ( -s "$engine/target/engine/engine.json" || -s "$source_engine" ) ]] ||
-        fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
+        fail error.viceMacEngine 'Choose a prepared MetalBridge Native engine folder.'
     if [[ "$action" == check ]]; then
         show_vice_profile
         exit 0
@@ -239,7 +239,7 @@ if [[ "$vice_mode" == 1 ]]; then
         1|412) ;; # The engine resolves its separately installed FSR 4 bridge.
         *) bridge_env=("BRIDGE_DIR=$bridge_dir") ;;
     esac
-    announce status.viceMacLog "ViceMac log: $log" "$log"
+    announce status.viceMacLog "MetalBridge Native log at $log" "$log"
     if ! (
         set -C
         /usr/bin/env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
@@ -248,14 +248,14 @@ if [[ "$vice_mode" == 1 ]]; then
             RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info "${vice_graphics[@]}" \
             "$vice_launcher" "$game" > "$log" 2>&1
     ); then
-        fail error.viceMacLaunch "ViceMac stopped. See $log." "$log"
+        fail error.viceMacLaunch "MetalBridge Native stopped. See $log." "$log"
     fi
     exit 0
 fi
 
 manifest="$engine/target/engine/engine.json"
 [[ -r "$manifest" && -x "$engine/tools/macos/forjavi-play.sh" ]] ||
-    fail error.preparedEngine 'Choose a prepared ARM64 VIctory engine folder.'
+    fail error.preparedEngine 'Choose a prepared MetalBridge ARM64 engine folder.'
 wine_path=target/wine-arm64/bin/wine
 [[ -x "$engine/$wine_path" && -x "$engine/target/wine-arm64/bin/wineserver" ]] ||
     fail error.wineMissing 'The engine is missing ARM64 Wine.'

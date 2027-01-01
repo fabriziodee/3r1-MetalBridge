@@ -11,7 +11,7 @@
 "preset.quality.name" = "Quality";
 "preset.quality.description" = "Higher image definition";
 "preset.m1-max-quality.name" = "M1 Max Quality";
-"preset.m1-max-quality.description" = "ViceMac · 720p SDR · 3× frame generation";
+"preset.m1-max-quality.description" = "720p SDR · 3× frame generation";
 "preset.custom.name" = "Custom";
 "preset.custom.description" = "Set resolution and scale manually";
 "launch.heading" = "Launch";
@@ -98,11 +98,11 @@
 "error.engineFolder" = "The engine folder is unavailable.";
 "error.gameVolume" = "The game volume is unavailable.";
 "error.gameFile" = "Choose a readable .exe file.";
-"error.gameNotEngine" = "Choose the game executable. victory.exe is the engine.";
+"error.gameNotEngine" = "Choose the executable from your game installation.";
 "error.pathBackslash" = "The path contains a backslash.";
-"error.viceMacEngine" = "Choose a prepared ViceMac checkout.";
-"error.viceMacLaunch" = "ViceMac stopped. See %@.";
-"error.preparedEngine" = "Choose a prepared ARM64 VIctory engine folder.";
+"error.viceMacEngine" = "Choose a prepared MetalBridge Native engine folder.";
+"error.viceMacLaunch" = "MetalBridge Native stopped. See %@.";
+"error.preparedEngine" = "Choose a prepared MetalBridge ARM64 engine folder.";
 "error.wineMissing" = "The engine is missing ARM64 Wine.";
 "error.runtimeMissing" = "The engine is missing the %@ runtime.";
 "error.prewarmUnsupported" = "This engine does not support shader preparation before launch.";
@@ -117,17 +117,17 @@
 "error.recommendedProfile" = "The engine is missing the Recommended configuration.";
 "error.framegenUnsupported" = "The selected engine does not support frame generation.";
 "error.framegen4Unsupported" = "4× frame generation requires a compatible Metal 4 bridge and MetalFX Temporal.";
-"engine.install" = "Install included engine";
-"engine.use" = "Use included engine";
+"engine.install" = "Install MetalBridge ARM64";
+"engine.use" = "Use MetalBridge ARM64";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
 "engine.chooseToolkit" = "Select the Game Porting Toolkit 4.0 beta 4 or later DMG from Apple.";
 "engine.checking" = "Checking the included engine…";
-"engine.unpacking" = "Unpacking the VIctory engine…";
+"engine.unpacking" = "Unpacking the MetalBridge ARM64 engine…";
 "engine.addingToolkit" = "Adding components from your Apple toolkit…";
 "engine.testing" = "Initializing Wine and testing the engine…";
-"engine.ready" = "VIctory is installed and ready.";
+"engine.ready" = "MetalBridge ARM64 is installed and ready.";
 "error.toolkitInvalid" = "Choose a compatible Game Porting Toolkit DMG from Apple.";
-"error.engineBundleMissing" = "This build is missing the included VIctory engine package.";
+"error.engineBundleMissing" = "This build is missing the included MetalBridge ARM64 engine package.";
 "error.engineBundleInvalid" = "The included engine failed its integrity check.";
 "error.engineSetupFailed" = "Engine setup failed. Open Details for the installer output.";
 
@@ -135,9 +135,8 @@
 "preset.m1-max-performance.description" = "720p · 3× frame generation · lighter scenery";
 "preset.m1-max-detail.name" = "M1 Max Detail";
 "preset.m1-max-detail.description" = "936p · 3× frame generation";
-"preset.vicemac-standard.name" = "ViceMac Standard";
+"preset.vicemac-standard.name" = "MetalBridge Standard";
 "preset.vicemac-standard.description" = "1080p · automatic upscaling";
-"vice.open" = "Open ViceMac";
 "vice.reset" = "Use preset values";
 "vice.picture" = "Picture";
 "vice.world" = "World and textures";
@@ -221,3 +220,6 @@
 "library.parameters" = "Parameters";
 "library.engineMismatch" = "Select the matching engine to apply this preset.";
 "library.community" = "Browse community presets";
+"engine.useNative" = "Use MetalBridge Native";
+"engine.folderSelected" = "Engine folder selected";
+"engine.openFolder" = "Open engine folder";

@@ -5,7 +5,7 @@
   <key>version</key>
   <string>0.6.0</string>
   <key>archive</key>
-  <string>3r1-MetalBridge-VIctory-0.6.0-arm64.tar.xz</string>
+  <string>3r1-MetalBridge-ARM64-0.6.0.tar.xz</string>
   <key>sha256</key>
   <string>5cf2ebf9ce78e4536f4ffe72a9976824151ed72406b10796a91d5fb5bbb97ea6</string>
   <key>installerSHA256</key>

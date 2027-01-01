@@ -2,27 +2,27 @@
 
 # 3r1 MetalBridge
 
-Native Metal launcher for Apple Silicon, with VIctory built in.
+MetalBridge launcher and engines for Apple Silicon.
 
-**[Download 0.6.1 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.1/3r1-MetalBridge-0.6.1-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.1) · [Italiano](README.it.md)
+**[Download 0.6.2 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.2/3r1-MetalBridge-0.6.2-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.2) · [Italiano](README.it.md)
 
-macOS 27 or later · VIctory 0.6.0 · Six interface languages
+macOS 27 or later · Six interface languages
 
-![3r1 MetalBridge 0.6.1 showing the Apple Silicon Max preset and the preset library](docs/images/metalbridge-0.6.1.png)
+![3r1 MetalBridge showing MetalBridge Native, the ARM64 switch, and the preset library](docs/images/metalbridge-0.6.2.png)
 
-<sub>MetalBridge 0.6.1 with demo paths.</sub>
+<sub>MetalBridge 0.6.2 with demo paths.</sub>
 
 </div>
 
 ## Quick start
 
 1. Extract the ZIP, move **3r1 MetalBridge.app** to **Applications**, and open it on an Apple Silicon Mac.
-2. Get the [Apple Game Porting Toolkit](https://developer.apple.com/games/game-porting-toolkit/) 4.0 beta 4 or later DMG. Choose **Install included engine** and select the DMG.
+2. Obtain the Game Porting Toolkit 4.0 beta 4 or later DMG. Choose **Install MetalBridge ARM64** and select the DMG. [Apple Game Porting Toolkit](https://developer.apple.com/games/game-porting-toolkit/)
 3. Choose the executable from your game installation, then click **Check** and **Play**.
 
-**Speed** is the default. Choose Balanced, Recommended, Quality or Custom when you want to adjust performance, resolution or scaling. The launcher follows the macOS language by default and has a manual language selector.
+**Speed** is the default on MetalBridge ARM64. Choose Balanced, Recommended, Quality or Custom to adjust performance, resolution or scaling. The launcher follows the macOS language by default and has a manual language selector.
 
-For **MetalBridge native**, prepare the compatible ViceMac checkout, follow the engine build instructions, then select that folder in the engine picker. Choose your local game executable and click **Check** to verify the engine, resolution, upscaler and frame generation. [Launcher guide](docs/macos-launcher.md#vicemac) · [Native engine build](engine/README.md)
+For **MetalBridge Native**, follow the engine build guide, then select the prepared folder. Choose **Check** to verify resolution, upscaler and frame generation. Once both engines are prepared, switch between them in the launcher with **Use MetalBridge ARM64** and **Use MetalBridge Native**. [Launcher guide](docs/macos-launcher.md#metalbridge-native) · [Native engine build](engine/README.md)
 
 ## Presets and engine settings
 
@@ -39,21 +39,21 @@ with direct and indirect mesh draw pairing enabled. [Measurements and test condi
 
 ## Shader preparation
 
-Turn on **Prepare shaders before playing** to build the cache before launch. The bar shows how many shader containers VIctory has processed in the last reported file. It animates while it waits for the first count. The launcher also shows elapsed time and the age of the last log update. After one minute without a log update, it highlights the wait.
+Turn on **Prepare shaders before playing** to build the cache before launch. The bar shows how many shader containers the engine has processed in the last reported file. It animates while it waits for the first count. The launcher also shows elapsed time and the age of the last log update. After one minute without a log update, it highlights the wait.
 
 ## Speed performance
 
-**27.1 FPS median with frame generation off** in one earlier local Speed session using the same VIctory 0.6.0 engine.
+**27.1 native FPS median** in one earlier local Speed session on the runtime included with MetalBridge ARM64.
 
 | Test configuration | Value |
 | --- | --- |
 | Mac | MacBook Pro, Apple M1 Max, 32 GB |
-| Graphics | Native Metal, Speed profile, 1664 × 936 output |
+| Graphics | MetalBridge ARM64, Speed, 896 × 504 internal, 1664 × 936 output |
 | Sampling | 348 readings from the engine at roughly five-second intervals |
 | Frame generation | Off |
 
 ## Documentation
 
-[Launcher guide](docs/macos-launcher.md) covers setup, controls, presets, local saves and building from source. [VIctory credits and corresponding source](launcher/vendor/victory/README.md) cover the included engine. Apple components are imported locally from the selected DMG.
+The launcher guide covers setup, controls, presets, local saves and building from source. Apple components are imported locally from the selected DMG. [Launcher guide](docs/macos-launcher.md) · [Engine credits and corresponding source](launcher/vendor/victory/README.md)
 
 [GPL-3.0 license](LICENSE) · [Contributing](CONTRIBUTING.md)

@@ -110,6 +110,42 @@ struct Settings: Codable {
     private var peripheralOptions: PeripheralOptions?
     private var selectedBenchmarkOutput: String?
     private var selectedBenchmarkRoute: String?
+    private var lastNativeEngine: String?
+    private var lastARM64Engine: String?
+
+    static let legacyARM64Engine = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/ZverDVD/engine").path
+
+    private static func isNativeEngine(_ path: String) -> Bool {
+        !path.isEmpty && FileManager.default.isExecutableFile(atPath: path + "/tools/macos/repro-native.sh")
+    }
+
+    private static func isARM64Engine(_ path: String) -> Bool {
+        !path.isEmpty && FileManager.default.fileExists(atPath: path + "/target/engine/engine.json")
+    }
+
+    var rememberedNativeEngine: String? {
+        lastNativeEngine.flatMap { Self.isNativeEngine($0) ? $0 : nil }
+    }
+
+    var rememberedARM64Engine: String? {
+        let bundled = BundledEngine.included.flatMap { $0.isPrepared ? $0.engineURL.path : nil }
+        return [lastARM64Engine, bundled, Self.legacyARM64Engine].compactMap { $0 }.first(where: Self.isARM64Engine)
+    }
+
+    mutating func selectEngine(at path: String) {
+        rememberEngine(at: engine)
+        engine = path
+        rememberEngine(at: engine)
+    }
+
+    private mutating func rememberEngine(at path: String) {
+        if Self.isNativeEngine(path) {
+            lastNativeEngine = path
+        } else if Self.isARM64Engine(path) {
+            lastARM64Engine = path
+        }
+    }
 
     var peripherals: PeripheralOptions {
         get { peripheralOptions ?? PeripheralOptions() }
@@ -144,12 +180,10 @@ struct Settings: Codable {
     }
 
     init() {
-        let local = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/ZverDVD/engine").path
         let defaults = UserDefaults.standard
         let bundled = BundledEngine.included.flatMap { $0.isPrepared ? $0.engineURL.path : nil }
         engine = defaults.string(forKey: "engine") ?? bundled ??
-            (FileManager.default.fileExists(atPath: local + "/target/engine/engine.json") ? local : "")
+            (Self.isARM64Engine(Self.legacyARM64Engine) ? Self.legacyARM64Engine : "")
         if let oldGame = defaults.string(forKey: "game"), FileManager.default.fileExists(atPath: oldGame) {
             game = oldGame
         }
@@ -159,7 +193,11 @@ struct Settings: Codable {
     var hasPaths: Bool { !engine.isEmpty && !game.isEmpty }
 
     var usesViceMac: Bool {
-        !engine.isEmpty && FileManager.default.isExecutableFile(atPath: engine + "/tools/macos/repro-native.sh")
+        Self.isNativeEngine(engine)
+    }
+
+    var engineName: String {
+        usesViceMac ? "MetalBridge Native" : "MetalBridge ARM64"
     }
 
     var engineOverrides: [String: String] {
@@ -297,7 +335,7 @@ final class Launcher: ObservableObject {
             panel.directoryURL = engine ? previous : previous.deletingLastPathComponent()
         }
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        if engine { settings.engine = url.path } else { settings.game = url.path }
+        if engine { settings.selectEngine(at: url.path) } else { settings.game = url.path }
         failure = false
         status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
     }
@@ -325,9 +363,16 @@ final class Launcher: ObservableObject {
     }
 
     private func selectPreparedEngine(_ bundled: BundledEngine) {
-        settings.engine = bundled.engineURL.path
+        settings.selectEngine(at: bundled.engineURL.path)
         failure = false
         status = LocalizedMessage("engine.ready")
+    }
+
+    func useRememberedEngine(native: Bool) {
+        guard !busy, let path = native ? settings.rememberedNativeEngine : settings.rememberedARM64Engine else { return }
+        settings.selectEngine(at: path)
+        failure = false
+        status = LocalizedMessage(settings.hasPaths ? "status.ready" : "status.selectPaths")
     }
 
     func refreshProfile() {
@@ -620,14 +665,9 @@ final class Launcher: ObservableObject {
         } catch { showError(LocalizedMessage("error.system", error.localizedDescription)) }
     }
 
-    var viceMacApp: URL? {
-        guard settings.usesViceMac else { return nil }
-        let url = URL(fileURLWithPath: settings.engine).appendingPathComponent("ViceMac.app")
-        return FileManager.default.fileExists(atPath: url.path) ? url : nil
-    }
-
-    func openViceMac() {
-        if let app = viceMacApp { NSWorkspace.shared.open(app) }
+    func openEngineFolder() {
+        guard !settings.engine.isEmpty else { return }
+        NSWorkspace.shared.open(URL(fileURLWithPath: settings.engine, isDirectory: true))
     }
 
     private func driverMessage(_ line: String, type: String) -> LocalizedMessage? {
