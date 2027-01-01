@@ -2,27 +2,27 @@
 
 # 3r1 MetalBridge
 
-Launcher Metal nativo per Apple Silicon, con VIctory incluso.
+Launcher e motori MetalBridge per Apple Silicon.
 
-**[Scarica la 0.6.1 per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.1/3r1-MetalBridge-0.6.1-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.1) · [English](README.md)
+**[Scarica la 0.6.2 per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.2/3r1-MetalBridge-0.6.2-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.2) · [English](README.md)
 
-macOS 27 o successivo · VIctory 0.6.0 · Interfaccia in sei lingue
+macOS 27 o successivo · Interfaccia in sei lingue
 
-![3r1 MetalBridge 0.6.1 con il preset Apple Silicon Max e la Libreria preset](docs/images/metalbridge-0.6.1.png)
+![3r1 MetalBridge con MetalBridge Native, il passaggio ad ARM64 e la Libreria preset](docs/images/metalbridge-0.6.2.png)
 
-<sub>MetalBridge 0.6.1 con percorsi dimostrativi.</sub>
+<sub>MetalBridge 0.6.2 con percorsi dimostrativi.</sub>
 
 </div>
 
 ## Primo avvio
 
 1. Estrai lo ZIP, sposta **3r1 MetalBridge.app** in **Applicazioni** e aprila sul tuo Mac Apple Silicon.
-2. Scarica il DMG del [Game Porting Toolkit di Apple](https://developer.apple.com/games/game-porting-toolkit/) 4.0 beta 4 o successivo. Premi **Installa il motore incluso** e seleziona il DMG.
+2. Scarica il DMG del Game Porting Toolkit 4.0 beta 4 o successivo. Premi **Installa MetalBridge ARM64** e seleziona il DMG. [Game Porting Toolkit di Apple](https://developer.apple.com/games/game-porting-toolkit/)
 3. Scegli l’eseguibile dalla tua installazione del gioco. Premi **Verifica** e poi **Gioca**.
 
-**Speed** è il preset predefinito. Scegli Balanced, Recommended, Quality o Custom per regolare prestazioni, risoluzione e scala di rendering. Il launcher segue la lingua di macOS e puoi cambiarla dal menu **Lingua**.
+**Speed** è il preset predefinito su MetalBridge ARM64. Scegli Balanced, Recommended, Quality o Custom per regolare prestazioni, risoluzione e scala di rendering. Il launcher segue la lingua di macOS e puoi cambiarla dal menu **Lingua**.
 
-Per usare **MetalBridge nativo**, configura la versione compatibile di ViceMac, segui la guida di compilazione e seleziona la cartella del motore nel launcher. Scegli l’eseguibile dalla tua installazione e premi **Verifica** per controllare motore, risoluzione, upscaler e frame generation. [Guida al launcher](docs/macos-launcher.md#vicemac) · [Compilazione del motore](engine/README.md)
+Per usare **MetalBridge Native**, segui la guida di compilazione e seleziona la cartella del motore appena preparata. Premi **Verifica** per controllare risoluzione, upscaler e frame generation. Quando entrambi i motori sono pronti, passa dall’uno all’altro nel launcher con **Usa MetalBridge ARM64** e **Usa MetalBridge Native**. [Guida al launcher](docs/macos-launcher.md#metalbridge-native) · [Compilazione del motore](engine/README.md)
 
 ## Preset e parametri
 
@@ -40,21 +40,21 @@ confrontabile su M1 Max con il raggruppamento dei draw diretti e indiretti attiv
 
 ## Preparazione degli shader
 
-Attiva **Prepara gli shader prima di giocare** per compilare la cache prima dell’avvio. La barra mostra quanti contenitori shader VIctory ha elaborato nell’ultimo file riportato e si anima in attesa del primo conteggio. Il launcher mostra anche il tempo trascorso e da quanto manca un aggiornamento del log. Dopo un minuto di silenzio, evidenzia l’attesa.
+Attiva **Prepara gli shader prima di giocare** per compilare la cache prima dell’avvio. La barra mostra quanti contenitori shader ha elaborato il motore nell’ultimo file riportato e si anima in attesa del primo conteggio. Il launcher mostra anche il tempo trascorso e da quanto manca un aggiornamento del log. Dopo un minuto di silenzio, evidenzia l’attesa.
 
 ## Prestazioni con Speed
 
-**27,1 FPS mediani con la generazione dei fotogrammi disattivata** in una precedente sessione locale con il preset Speed e lo stesso motore VIctory 0.6.0.
+**27,1 FPS nativi mediani** in una precedente sessione locale con il preset Speed e il runtime incluso in MetalBridge ARM64.
 
 | Configurazione della prova | Valore |
 | --- | --- |
 | Mac | MacBook Pro, Apple M1 Max, 32 GB |
-| Grafica | Metal nativo, preset Speed, uscita 1664 × 936 |
+| Grafica | MetalBridge ARM64, Speed, 896 × 504 interni, uscita 1664 × 936 |
 | Campionamento | 348 misure del motore a intervalli di circa cinque secondi |
 | Frame generation | Disattivata |
 
 ## Documentazione
 
-La [guida del launcher](docs/macos-launcher.md) descrive installazione, comandi, preset, salvataggi locali e compilazione. Consulta anche i [crediti e i sorgenti corrispondenti di VIctory](launcher/vendor/victory/README.md). I componenti Apple vengono importati in locale dal DMG selezionato.
+La guida del launcher descrive installazione, comandi, preset, salvataggi locali e compilazione. I componenti Apple vengono importati in locale dal DMG selezionato. [Guida al launcher](docs/macos-launcher.md) · [Crediti e sorgenti del motore](launcher/vendor/victory/README.md)
 
 [Licenza GPL-3.0](LICENSE) · [Contribuire](CONTRIBUTING.md)

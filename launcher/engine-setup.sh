@@ -14,7 +14,7 @@ directory=$(property directory)
 archive="$src/$(property archive)"
 installer="$src/victory/install-engine.sh"
 [[ -r "$archive" && -r "$archive.sha256" && -r "$installer" ]] ||
-    fail error.engineBundleMissing 'This build does not include the VIctory engine package.'
+    fail error.engineBundleMissing 'This build is missing the MetalBridge ARM64 engine package.'
 [[ $(cut -c1-64 "$archive.sha256") == "$(property sha256)" ]] ||
     fail error.engineBundleInvalid 'The bundled engine checksum does not match the release.'
 [[ $(shasum -a 256 "$installer" | cut -d ' ' -f 1) == "$(property installerSHA256)" ]] ||

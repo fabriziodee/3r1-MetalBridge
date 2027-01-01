@@ -188,15 +188,16 @@ struct LauncherView: View {
     }
 
     private var rendererLabel: String {
-        guard launcher.settings.usesViceMac else { return t("hero.metal") }
-        guard let upscaler = launcher.profile?.upscaler else { return "ViceMac" }
+        guard !launcher.settings.engine.isEmpty else { return "MetalBridge · \(t("hero.metal"))" }
+        let engine = launcher.settings.engineName
+        guard let upscaler = launcher.profile?.upscaler else { return engine }
         let name = switch upscaler {
         case "metalfx": t("vice.metalfx")
         case "spatial": "MetalFX Spatial"
         case "fsr4-lite-rg": "FSR 4 Lite-RG"
         default: upscaler
         }
-        return "ViceMac · \(name)"
+        return "\(engine) · \(name)"
     }
 
     private var launchActions: some View {
@@ -292,9 +293,9 @@ struct LauncherView: View {
     private var setup: some View {
         panel {
             heading(t("launch.heading"))
-            pathRow(launcher.settings.usesViceMac ? "ViceMac · Rosetta" : t("path.engine"),
+            pathRow(launcher.settings.engine.isEmpty ? t("path.engine") : launcher.settings.engineName,
                     path: launcher.settings.engine, symbol: "gearshape.2", engine: true)
-            if launcher.settings.engine.isEmpty { bundledEngineActions.padding(.leading, 36) }
+            engineActions.padding(.leading, 36)
             Divider()
             pathRow(t("path.game"), path: launcher.settings.game, symbol: "gamecontroller", engine: false)
             if !launcher.settings.usesViceMac {
@@ -313,6 +314,23 @@ struct LauncherView: View {
             }
         }
         .disabled(launcher.busy)
+    }
+
+    @ViewBuilder
+    private var engineActions: some View {
+        if launcher.settings.usesViceMac {
+            if launcher.settings.rememberedARM64Engine != nil {
+                Button(t("engine.use")) { launcher.useRememberedEngine(native: false) }
+                    .controlSize(.small)
+            } else {
+                bundledEngineActions
+            }
+        } else if launcher.settings.rememberedNativeEngine != nil {
+            Button(t("engine.useNative")) { launcher.useRememberedEngine(native: true) }
+                .controlSize(.small)
+        } else if launcher.settings.engine.isEmpty {
+            bundledEngineActions
+        }
     }
 
     @ViewBuilder
@@ -335,7 +353,8 @@ struct LauncherView: View {
             Image(systemName: symbol).frame(width: 24).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.subheadline.weight(.semibold))
-                Text(path.isEmpty ? t("path.empty") : URL(fileURLWithPath: path).lastPathComponent)
+                Text(path.isEmpty ? t("path.empty") :
+                     engine ? t("engine.folderSelected") : URL(fileURLWithPath: path).lastPathComponent)
                     .font(.caption).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).help(path)
             }
@@ -625,12 +644,10 @@ struct LauncherView: View {
             Button { launcher.openFolder(logs: true) } label: {
                 Label(t("button.logs"), systemImage: "doc.text")
             }
-            if launcher.viceMacApp != nil {
-                Button { launcher.openViceMac() } label: {
-                    Label(t("vice.open"), systemImage: "arrow.up.right.square")
-                }
+            Button { launcher.openEngineFolder() } label: {
+                Label(t("engine.openFolder"), systemImage: "folder")
             }
-            bundledEngineActions
+            engineActions
             Button(action: showExpertSettings) {
                 Label(t("expert.title"), systemImage: "list.bullet.rectangle")
             }

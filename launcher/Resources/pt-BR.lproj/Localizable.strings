@@ -11,7 +11,7 @@
 "preset.quality.name" = "Qualidade";
 "preset.quality.description" = "Mais definição de imagem";
 "preset.m1-max-quality.name" = "M1 Max Qualidade";
-"preset.m1-max-quality.description" = "ViceMac · 720p SDR · geração 3×";
+"preset.m1-max-quality.description" = "720p SDR · geração 3×";
 "preset.custom.name" = "Personalizado";
 "preset.custom.description" = "Resolução e escala manuais";
 "launch.heading" = "Inicialização";
@@ -98,11 +98,11 @@
 "error.engineFolder" = "A pasta do motor não está disponível.";
 "error.gameVolume" = "O volume do jogo não está disponível.";
 "error.gameFile" = "Selecione um arquivo .exe legível.";
-"error.gameNotEngine" = "Selecione o executável do jogo. victory.exe é o motor.";
+"error.gameNotEngine" = "Selecione o executável da sua instalação do jogo.";
 "error.pathBackslash" = "O caminho contém uma barra invertida.";
-"error.viceMacEngine" = "Escolha uma instalação preparada do ViceMac.";
-"error.viceMacLaunch" = "O ViceMac parou. Consulte %@.";
-"error.preparedEngine" = "Selecione a pasta de um motor VIctory ARM64 já preparado.";
+"error.viceMacEngine" = "Escolha uma pasta do MetalBridge Native já configurada.";
+"error.viceMacLaunch" = "O MetalBridge Native parou. Consulte %@.";
+"error.preparedEngine" = "Escolha uma pasta do MetalBridge ARM64 já configurada.";
 "error.wineMissing" = "Falta o Wine ARM64 no motor.";
 "error.runtimeMissing" = "Falta o ambiente de execução %@ no motor.";
 "error.prewarmUnsupported" = "Este motor não permite preparar shaders antes da inicialização.";
@@ -117,17 +117,17 @@
 "error.recommendedProfile" = "Falta a configuração Recomendada no motor.";
 "error.framegenUnsupported" = "O motor selecionado não oferece geração de quadros.";
 "error.framegen4Unsupported" = "A geração 4× exige um bridge Metal 4 compatível e MetalFX temporal.";
-"engine.install" = "Instalar motor incluído";
-"engine.use" = "Usar motor incluído";
+"engine.install" = "Instalar MetalBridge ARM64";
+"engine.use" = "Usar MetalBridge ARM64";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
 "engine.chooseToolkit" = "Selecione o DMG do Game Porting Toolkit 4.0 beta 4 ou posterior baixado da Apple.";
 "engine.checking" = "Verificando o motor incluído…";
-"engine.unpacking" = "Extraindo o motor VIctory…";
+"engine.unpacking" = "Extraindo o motor MetalBridge ARM64…";
 "engine.addingToolkit" = "Importando os componentes do seu kit da Apple…";
 "engine.testing" = "Inicializando o Wine e verificando o motor…";
-"engine.ready" = "O VIctory está instalado e pronto.";
+"engine.ready" = "O MetalBridge ARM64 está instalado e pronto.";
 "error.toolkitInvalid" = "Selecione um DMG compatível do Game Porting Toolkit baixado da Apple.";
-"error.engineBundleMissing" = "O pacote do motor VIctory está ausente nesta versão.";
+"error.engineBundleMissing" = "O pacote do motor MetalBridge ARM64 está ausente nesta versão.";
 "error.engineBundleInvalid" = "A verificação de integridade do motor incluído falhou.";
 "error.engineSetupFailed" = "A instalação do motor falhou. Consulte os detalhes da saída do instalador.";
 
@@ -135,9 +135,8 @@
 "preset.m1-max-performance.description" = "720p · geração 3× · menos detalhes distantes";
 "preset.m1-max-detail.name" = "M1 Max Detalhe";
 "preset.m1-max-detail.description" = "936p · geração 3×";
-"preset.vicemac-standard.name" = "ViceMac Padrão";
+"preset.vicemac-standard.name" = "MetalBridge Padrão";
 "preset.vicemac-standard.description" = "1080p · escala automática";
-"vice.open" = "Abrir ViceMac";
 "vice.reset" = "Usar valores do perfil";
 "vice.picture" = "Imagem";
 "vice.world" = "Mundo e texturas";
@@ -221,3 +220,6 @@
 "library.parameters" = "Parâmetros";
 "library.engineMismatch" = "Selecione o motor correspondente para aplicar este perfil.";
 "library.community" = "Explorar perfis da comunidade";
+"engine.useNative" = "Usar MetalBridge Native";
+"engine.folderSelected" = "Pasta do motor selecionada";
+"engine.openFolder" = "Abrir pasta do motor";
