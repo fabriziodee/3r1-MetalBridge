@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+- Added a named preset library with local saving and portable JSON sharing.
+  The launcher includes Apple Silicon Base, Pro, Max and Ultra profiles,
+  engine overrides and peripheral settings.
+- Added the full 150-second Rush Hour route with the reference pistol and combat
+  verification. Comparable native runs export presentation timing and hardware
+  metrics.
+- Added the opt-in Metal 4 experiment for eligible direct, depth-only mesh
+  draw pairs on Apple GPU families 7 and 8.
+- Added the benchmark submission form and a community preset directory.
+
 ## Documentation — 2026-12-06
 
 - Consolidate bilingual README, source navigation, research status and measurable roadmap gates.

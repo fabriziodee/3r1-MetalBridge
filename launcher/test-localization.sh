@@ -36,6 +36,28 @@ struct CatalogTests {
         precondition(LocalizedMessage("shaders.quiet", "0:01:30").text("de").contains("0:01:30"))
         precondition(LocalizedMessage("error.runtimeMissing", "x86_64").text("fr").contains("x86_64"))
 
+        let ticks = (0...40).map { "pace32 tick frame=\($0) ns=\(1_000_000_000 + $0 * 50_000_000)" }
+        let shown = (0...120).map {
+            "pace32 display frame=\($0 / 3) fg=\($0 % 3) shown_ns=\(1_000_000_000 + $0 * 16_666_666)"
+        }
+        let telemetry = ViceMacTelemetry.sample((ticks + shown).joined(separator: "\n"))
+        precondition(telemetry?.frameGeneration == 3)
+        precondition(abs((telemetry?.renderedFPS ?? 0) - 20) < 0.1)
+        precondition(abs((telemetry?.displayedFPS ?? 0) - 60) < 0.1)
+        precondition(telemetry?.renderedP95Milliseconds == 50)
+        precondition(ViceMacTelemetry.sample(shown[0]) == nil)
+        precondition(EngineSwitches.accepts("WINMAC_RENDER_SCALE", viceMac: true))
+        precondition(EngineSwitches.accepts("RAYS", viceMac: true))
+        precondition(!EngineSwitches.accepts("PATH", viceMac: true))
+        precondition(!EngineSwitches.accepts("WINMAC_OUTPUT\n", viceMac: true))
+        precondition(EngineSwitches.accepts("VICTORY_OUTPUT", viceMac: false))
+        precondition(!EngineSwitches.accepts("ZV_TRANSLATE_SKIP", viceMac: false))
+        let workspace = try EngineSwitches.workspace()
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        let file = try EngineSwitches.write(["WINMAC_TEST": "with spaces=a=b"], to: workspace, viceMac: true)
+        let serialized = try String(contentsOf: file, encoding: .utf8)
+        precondition(serialized == "WINMAC_TEST=with spaces=a=b\n")
+
         func catalog(_ language: String) throws -> [String: String] {
             let resource = Bundle.main.resourceURL!.appendingPathComponent("\(language).lproj/Localizable.strings")
             let data = try Data(contentsOf: resource)
@@ -63,5 +85,6 @@ struct CatalogTests {
 }
 SWIFT
 CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-"$tmp/module-cache"}" swiftc -parse-as-library \
-    "$src/Localization.swift" "$tmp/CatalogTests.swift" -o "$app/MacOS/CatalogTests"
+    "$src/Localization.swift" "$src/ViceMacTelemetry.swift" "$src/EngineSwitches.swift" \
+    "$tmp/CatalogTests.swift" -o "$app/MacOS/CatalogTests"
 "$app/MacOS/CatalogTests"

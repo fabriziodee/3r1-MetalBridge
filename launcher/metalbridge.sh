@@ -4,9 +4,9 @@ set -euo pipefail
 src=$(cd -- "$(dirname -- "$0")" && pwd -P)
 source "$src/driver-messages.sh"
 
-[[ $# -ge 4 ]] || fail error.usage 'Usage: metalbridge.sh check|play|describe ENGINE GAME.exe controller|mouse [options]'
+[[ $# -ge 4 ]] || fail error.usage 'Usage: metalbridge.sh check|play|describe|benchmark ENGINE GAME.exe controller|mouse [options]'
 action=$1
-case "$action" in check|play|describe) ;; *) fail error.action 'Choose check, play, or describe.' ;; esac
+case "$action" in check|play|describe|inspect|benchmark) ;; *) fail error.action 'Choose check, play, describe or benchmark.' ;; esac
 engine_argument=$2
 game_argument=$3
 case "$4" in
@@ -27,6 +27,29 @@ custom_render=0.666667
 prewarm=0
 jobs=''
 skip_file=''
+switches_file=''
+vice_output=''
+vice_scale=''
+vice_upscaler=auto
+vice_fg=auto
+vice_aniso=''
+vice_crowd=''
+vice_traffic=''
+vice_draw=''
+vice_mips=''
+vice_drawable=preset
+vice_keymap=''
+vice_aim=1
+vice_counter=1
+vice_pads=auto
+vice_xinput_slot=auto
+vice_keys=auto
+vice_mouse=auto
+vice_rumble=auto
+vice_audio=auto
+vice_controls=''
+benchmark_output=1280x720
+benchmark_route=short
 while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 ]] || fail error.optionValue "Missing value for $1." "$1"
     case "$1" in
@@ -41,11 +64,53 @@ while [[ $# -gt 0 ]]; do
         --prewarm) prewarm=$2 ;;
         --jobs) jobs=$2 ;;
         --skip-file) skip_file=$2 ;;
+        --switches-file) switches_file=$2 ;;
+        --vice-output) vice_output=$2 ;;
+        --vice-scale) vice_scale=$2 ;;
+        --vice-upscaler) vice_upscaler=$2 ;;
+        --vice-fg) vice_fg=$2 ;;
+        --vice-aniso) vice_aniso=$2 ;;
+        --vice-crowd) vice_crowd=$2 ;;
+        --vice-traffic) vice_traffic=$2 ;;
+        --vice-draw) vice_draw=$2 ;;
+        --vice-mips) vice_mips=$2 ;;
+        --vice-drawable) vice_drawable=$2 ;;
+        --vice-keymap) vice_keymap=$2 ;;
+        --vice-aim) vice_aim=$2 ;;
+        --vice-counter) vice_counter=$2 ;;
+        --vice-pads) vice_pads=$2 ;;
+        --vice-xinput-slot) vice_xinput_slot=$2 ;;
+        --vice-keys) vice_keys=$2 ;;
+        --vice-mouse) vice_mouse=$2 ;;
+        --vice-rumble) vice_rumble=$2 ;;
+        --vice-audio) vice_audio=$2 ;;
+        --vice-controls) vice_controls=$2 ;;
+        --benchmark-output) benchmark_output=$2 ;;
+        --benchmark-route) benchmark_route=$2 ;;
         *) fail error.unknownOption "Unknown option: $1" "$1" ;;
     esac
     shift 2
 done
-case "$preset" in speed|balanced|quality|recommended|custom) ;; *) fail error.preset 'Unknown preset.' ;; esac
+if [[ "$action" == benchmark ]]; then
+    preset=m1-max-native
+    case "$benchmark_route" in short|standard) ;; *) fail error.benchmarkUnavailable 'Unknown Rush Hour route.' ;; esac
+    case "$benchmark_output" in
+        1280x720) benchmark_scale=45%; benchmark_present=1920x1080 ;;
+        1920x1080)
+            benchmark_scale=58%
+            [[ "$benchmark_route" != standard ]] || benchmark_scale=quality
+            benchmark_present=1920x1080
+            ;;
+        3200x1800) benchmark_scale=45%; benchmark_present=3200x1800 ;;
+        *) fail error.resolution 'Unsupported benchmark resolution.' ;;
+    esac
+fi
+vice_mode=0
+case "$preset" in
+    speed|balanced|quality|recommended|custom) ;;
+    vicemac-standard|m1-max-quality|m1-max-performance|m1-max-detail|m1-max-native|silicon-auto|silicon-base|silicon-pro|silicon-max|silicon-ultra) vice_mode=1 ;;
+    *) fail error.preset 'Unknown preset.' ;;
+esac
 case "$console" in series-s|series-x) ;; *) fail error.console 'Choose Series S or Series X.' ;; esac
 case "$variant" in standard|stable|diagnostics) ;; *) fail error.variant 'Unknown advanced profile.' ;; esac
 for option in "$hdr" "$framegen" "$dualsense"; do
@@ -57,16 +122,38 @@ case "$custom_output" in 1280x720|1664x936|1920x1080|2560x1440|3840x2160) ;; *) 
 case "$custom_render" in 0.5|0.58|0.666667|0.75|1) ;; *) fail error.scale 'Unsupported internal resolution scale.' ;; esac
 
 source "$src/profiles.sh"
+source "$src/vice-profiles.sh"
+source "$src/engine-overrides.sh"
 
 [[ $(uname -m) == arm64 ]] || fail error.appleSilicon 'Run MetalBridge natively on an Apple Silicon Mac.'
 version=$(sw_vers -productVersion)
 [[ ${version%%.*} -ge 27 ]] || fail error.macos 'This ARM64 Wine engine requires macOS 27 or later.'
 [[ -n "$engine_argument" ]] || fail error.chooseEngine 'Choose the engine folder.'
 engine=$(cd -- "$engine_argument" && pwd -P) || fail error.engineFolder 'The engine folder is unavailable.'
-memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
-resolve_profile "$engine" "$memory"
-if [[ "$action" == describe ]]; then
-    show_profile
+read_engine_overrides
+if [[ "$vice_mode" == 1 ]]; then
+    vice_launcher="$engine/tools/macos/repro-native.sh"
+    [[ -x "$vice_launcher" ]] || fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
+    validate_vice_options
+    resolve_vice_profile "$engine"
+else
+    memory=$(sysctl -n hw.memsize 2>/dev/null || printf 0)
+    resolve_profile "$engine" "$memory"
+    graphics+=("${overrides[@]+"${overrides[@]}"}")
+    output=$(engine_value VICTORY_OUTPUT "${graphics[@]}")
+    render=$(engine_value VICTORY_FFX_SCALE "${graphics[@]}")
+fi
+if [[ "$action" == describe || "$action" == inspect ]]; then
+    if [[ "$vice_mode" == 1 ]]; then show_vice_profile; else show_profile; fi
+    if [[ "$action" == inspect ]]; then
+        if [[ "$vice_mode" == 1 ]]; then
+            show_engine_switches RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info "${vice_graphics[@]}"
+            if vice_has_fg4 "$engine"; then printf '%s\n' 'METALBRIDGE_VICE_FG4=1'; fi
+        else
+            show_engine_switches VICTORY_GPU=metal "VICTORY_MOUSE=$mouse" \
+                "ZV_TRANSLATE_AHEAD=$prewarm" "ZV_TRANSLATE_JOBS=$jobs" "${graphics[@]}"
+        fi
+    fi
     exit 0
 fi
 game_dir=$(cd -- "$(dirname -- "$game_argument")" && pwd -P) || fail error.gameVolume 'The game volume is unavailable.'
@@ -81,6 +168,90 @@ if [[ ${game_dir##*/} == exe && -f "${game_dir%/*}/${game##*/}" &&
     game="${game_dir%/*}/${game##*/}"
 fi
 windows_game="Z:${game//\//\\}"
+
+if [[ "$vice_mode" == 1 ]]; then
+    vice_wine="$engine/target/wine-cx/bin"
+    bridge_dir=$(vice_bridge_dir "$engine")
+    vice_bridge="$engine/target/$bridge_dir"
+    source_engine="$engine/target/x86_64-pc-windows-gnullvm/release/winmac.exe"
+    [[ -x "$vice_wine/wine" && -x "$vice_wine/wineserver" &&
+       -s "$vice_bridge/x86_64-windows/winmac_metal.dll" && -s "$vice_bridge/x86_64-unix/winmac_metal.so" &&
+       ( -s "$engine/target/engine/engine.json" || -s "$source_engine" ) ]] ||
+        fail error.viceMacEngine 'Choose a prepared ViceMac checkout.'
+    if [[ "$action" == check ]]; then
+        show_vice_profile
+        exit 0
+    fi
+    logs="$HOME/Library/Logs/3r1 MetalBridge"
+    mkdir -p "$logs"
+    session_key=$(printf '%s\n' "$engine" | shasum -a 256 | cut -d ' ' -f 1)
+    lock="$logs/vicemac-$session_key.lock"
+    /usr/bin/shlock -f "$lock" -p "$$" ||
+        fail error.sessionExists 'A session is already running for this engine. Close it before trying again.'
+    trap 'rm -f -- "$lock"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    log="$logs/vicemac-$(date +%Y%m%d-%H%M%S)-$$.log"
+    vice_build=()
+    if [[ -s "$source_engine" && -d "$engine/target/cargo-cache/registry" ]]; then
+        vice_build=("CARGO_HOME=$engine/target/cargo-cache" WINMAC_PREBUILT=0)
+    elif [[ -s "$source_engine" && "$bridge_dir" == metalbridge-native ]]; then
+        vice_build=(WINMAC_PREBUILT=0)
+    fi
+    if [[ "$action" == benchmark ]]; then
+        runner="$engine/tools/macos/benchmark.py"
+        scene="$HOME/Library/Application Support/WinMac/Scenes/rush-short-v1.json"
+        report_dir="$HOME/Library/Application Support/3r1 MetalBridge/Benchmarks"
+        [[ -r "$runner" ]] || fail error.benchmarkUnavailable 'Rush Hour needs a compatible benchmark runner.'
+        bench_course=(rush-hour)
+        if [[ "$benchmark_route" == short ]]; then
+            [[ -r "$scene" && -r "$scene.sig" ]] ||
+                fail error.benchmarkUnavailable 'Rush Hour Short needs the locally installed signed scene.'
+            bench_course=(scene "$scene")
+        else
+            help=$(/usr/bin/python3 "$runner" --help)
+            [[ "$help" == *rush-hour* ]] ||
+                fail error.benchmarkUnavailable 'Rush Hour Standard needs the updated MetalBridge engine.'
+        fi
+        bench_graphics=()
+        for entry in "${vice_graphics[@]}"; do
+            case "$entry" in
+                WINMAC_RENDER_SIZE=*|WINMAC_RENDER_SCALE=*|WINMAC_CONTROLS_FILE=*) ;;
+                *) bench_graphics+=("$entry") ;;
+            esac
+        done
+        if ! /usr/bin/env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+            PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin" \
+            TMPDIR="${TMPDIR:-/tmp}" BRIDGE_DIR="$bridge_dir" "${vice_build[@]+"${vice_build[@]}"}" \
+            WINMAC_LIST_PRIORITY=1 "${bench_graphics[@]}" RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info \
+            WINMAC_OUTPUT="$benchmark_output" WINMAC_UPSCALER_MODE="$benchmark_scale" \
+            WINMAC_PRESENT_MAX="$benchmark_present" WINMAC_METAL_DRAWABLE=1272x686 WINMAC_CONSOLE=series-s \
+            WINMAC_HDR=0 WINMAC_METALFX_FG=0 WINMAC_FSR4=0 WINMAC_UPSCALER=metalfx \
+            WINMAC_FIDELITYFX_METALFX=temporal WINMAC_BENCHMARK_DIR="$report_dir" \
+            /usr/bin/python3 -u "$runner" "${bench_course[@]}" --from-env --lock-display --frame-rate 60 \
+            --name "MetalBridge" --exe "$game"; then
+            fail error.benchmarkFailed 'Rush Hour did not produce a valid score. See the run details.'
+        fi
+        exit 0
+    fi
+    bridge_env=()
+    case "$(vice_value WINMAC_FSR4)" in
+        1|412) ;; # The engine resolves its separately installed FSR 4 bridge.
+        *) bridge_env=("BRIDGE_DIR=$bridge_dir") ;;
+    esac
+    announce status.viceMacLog "ViceMac log: $log" "$log"
+    if ! (
+        set -C
+        /usr/bin/env -i HOME="$HOME" USER="${USER:-$(id -un)}" LOGNAME="${LOGNAME:-$(id -un)}" \
+            PATH="/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin" \
+            TMPDIR="${TMPDIR:-/tmp}" "${bridge_env[@]+"${bridge_env[@]}"}" "${vice_build[@]+"${vice_build[@]}"}" \
+            RAYS=0 WINMAC_PACE_32=1 WINMAC_LOG=info "${vice_graphics[@]}" \
+            "$vice_launcher" "$game" > "$log" 2>&1
+    ); then
+        fail error.viceMacLaunch "ViceMac stopped. See $log." "$log"
+    fi
+    exit 0
+fi
 
 manifest="$engine/target/engine/engine.json"
 [[ -r "$manifest" && -x "$engine/tools/macos/forjavi-play.sh" ]] ||

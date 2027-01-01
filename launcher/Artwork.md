@@ -1,0 +1,5 @@
+# Launcher artwork
+
+[BridgeAtNight.png](Resources/BridgeAtNight.png) is an original launcher background generated with the built-in ImageGen tool.
+
+> Use case: photorealistic-natural. Asset: original background image for a native Mac game launcher named MetalBridge, cropped as a very wide 3:1 banner. A realistic nighttime photograph of a modern cable-stayed bridge spanning dark water, seen low at an angle from the shore, with slender architectural lighting in muted petrol blue and cool turquoise. Arrange the bridge tower and lit cables in the right half, the left half nearly black deep blue water and empty sky as negative space for light interface type. Understated architectural magazine photography, atmospheric but crisp, slight off-white glints, subtle reflections, no fog obscuring the bridge, no people. Keep blacks matte and highlight levels restrained. Wide landscape composition cropped safely in the vertical center. No lettering, numbers, logos or watermark. Original scene, no game assets or interface elements.

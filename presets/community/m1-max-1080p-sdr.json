@@ -1,0 +1,45 @@
+{
+  "base": "silicon-max",
+  "id": "FF60BD73-0F54-4FE9-BCC1-E02DAC0F06D4",
+  "name": "M1 Max 1080p SDR",
+  "parameters": {
+    "WINMAC_CROWD_DENSITY": "1",
+    "WINMAC_DRAW_SCALE": "1",
+    "WINMAC_METAL_GEOMETRY_REPLACE_BLEND": "0",
+    "WINMAC_METAL_TEX_MIP_DROP": "0",
+    "WINMAC_METAL_TILE_KINDS": "m1-max",
+    "WINMAC_METAL_VIEW_USAGE": "0",
+    "WINMAC_TRAFFIC_DENSITY": "1",
+    "WINMAC_UPSCALER_MODE": "quality"
+  },
+  "peripherals": {
+    "audio": "auto",
+    "controls": "",
+    "dualSense": "auto",
+    "keys": "auto",
+    "mouse": "auto",
+    "pads": "auto",
+    "rumble": "auto",
+    "xinputSlot": "auto"
+  },
+  "version": 1,
+  "viceMac": {
+    "aim": true,
+    "aniso": "",
+    "counter": true,
+    "crowd": "",
+    "diagnostics": false,
+    "draw": "",
+    "drawable": "output",
+    "framegen": "off",
+    "hdr": false,
+    "keymap": "",
+    "mips": "",
+    "output": "1920x1080",
+    "preset": "silicon-max",
+    "prewarm": false,
+    "scale": "",
+    "traffic": "",
+    "upscaler": "metalfx"
+  }
+}
