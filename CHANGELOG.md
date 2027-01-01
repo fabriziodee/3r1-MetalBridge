@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1
+
+- Added opt-in pairing for compatible indirect mesh draws on Metal 4.
+  The original clamp, count buffers and work budget still govern every record.
+- Extended the depth equivalence test to indirect pairing, empty grids and
+  overflow fallback.
+- Updated the launcher screenshot in both README files.
+
 ## 0.6.0
 
 - Added a named preset library with local saving and portable JSON sharing.

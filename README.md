@@ -4,13 +4,13 @@
 
 Native Metal launcher for Apple Silicon, with VIctory built in.
 
-**[Download 0.6.0 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.0/3r1-MetalBridge-0.6.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.0) · [Italiano](README.it.md)
+**[Download 0.6.1 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.1/3r1-MetalBridge-0.6.1-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.1) · [Italiano](README.it.md)
 
 macOS 27 or later · VIctory 0.6.0 · Six interface languages
 
-![3r1 MetalBridge showing the Speed preset and a partially filled shader progress bar](docs/images/shader-preparation.jpg)
+![3r1 MetalBridge 0.6.1 showing the Apple Silicon Max preset and the preset library](docs/images/metalbridge-0.6.1.png)
 
-<sub>Launcher preview with example paths and shader counts.</sub>
+<sub>MetalBridge 0.6.1 with demo paths.</sub>
 
 </div>
 
@@ -34,8 +34,8 @@ The native engine offers Apple Silicon **Base**, **Pro**, **Max**, and **Ultra**
 2. After the run, open the report folder in MetalBridge. Use `evidence.json` when the launcher confirms a comparable result.
 3. Use the benchmark issue form to share your chip, memory, OS, engine revision, settings and results. The same form accepts other benchmarks when you include the route, duration and steps to reproduce them. You can also attach an exported preset. [Submit a benchmark](https://github.com/fabriziodee/3r1-MetalBridge/issues/new?template=benchmark.yml)
 
-MetalBridge 0.6.0 recorded **16.48 native FPS** in a comparable M1 Max run
-with experimental mesh draw pairing enabled. [Measurements and test conditions](docs/rush-hour-1080p.md)
+MetalBridge 0.6.1 recorded **16.25 native FPS** in a comparable M1 Max run
+with direct and indirect mesh draw pairing enabled. [Measurements and test conditions](docs/rush-hour-1080p.md)
 
 ## Shader preparation
 
