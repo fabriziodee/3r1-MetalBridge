@@ -4,7 +4,7 @@
 
 MetalBridge launcher and engines for Apple Silicon.
 
-**[Download 0.7.0 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-0.7.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.7.0) · [Italiano](README.it.md)
+**[Download 0.7.0 Build 15 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-0.7.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.7.0) · [Italiano](README.it.md)
 
 macOS 27 or later · Six interface languages
 
@@ -16,12 +16,12 @@ macOS 27 or later · Six interface languages
 
 ## 0.7.0 — Release overview
 
-**3r1 MetalBridge 0.7.0** is available on GitHub Releases. Independent release validation remains ongoing.
+**3r1 MetalBridge 0.7.0 Build 15** is available on GitHub Releases. Independent release validation remains ongoing.
 
 - Independent rendering and presentation resolutions.
 - Experimental 3r1 MetalBridge MultiFrame: 2x, 3x and 4x.
 - Persistent savegame management.
-- Mouse and keyboard performance profile.
+- Mouse and keyboard performance profile with 17 integrated performance settings.
 - ARM64 benchmark integration and reporting.
 - Updated launcher interface in six languages.
 
@@ -45,6 +45,10 @@ Rush Hour results are measured separately.
 
 The release includes ARM64 launcher and engine packages, a corresponding-source archive and SHA-256 manifests. Distribution metadata is available on the [release page](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.7.0). The archives have not been independently audited here.
 
+[ARM64 engine](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-Engine-0.7.0-arm64.tar.xz) · [Corresponding sources](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-Engine-0.7.0-sources.tar.xz) · [SHA-256](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/SHA256SUMS.txt)
+
+Local installation of Build 15 and the Metal bridge startup check succeeded. Wine reported a WoW64 rundll32 c0000135 warning and the absence of dxc-d3dmetal; their causes remain under investigation. Final gameplay endurance validation is pending.
+
 [Development progress](PROGRESS.md) |
 [Roadmap](ROADMAP.md)
 
@@ -52,7 +56,7 @@ The release includes ARM64 launcher and engine packages, a corresponding-source 
 
 MetalBridge welcomes reproducible evaluation by [MetalWatch VI](https://metalwatch-vi.github.io/) and the Apple Silicon community. Native rendering and interpolated presentation are reported separately. The Eco Speed checkpoint above must not be compared directly with the higher-resolution Rush Hour workload.
 
-The release notes report 525 selected technical tests passed; this is developer-reported validation, not an independent gameplay endurance result.
+The release notes report 525 selected technical tests passed on the preceding rebuilt RC1 candidate; this is developer-reported validation, not an independent gameplay endurance result.
 
 [Benchmark methodology](BENCHMARKS.md) · [Hardware validation](COMPATIBILITY.md) · [Release history](CHANGELOG.md) · [Release checksums](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/SHA256SUMS.txt)
 
