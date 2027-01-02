@@ -8,9 +8,22 @@ MetalBridge launcher and engines for Apple Silicon.
 
 macOS 27 or later · Six interface languages
 
-![3r1 MetalBridge showing MetalBridge Native, the ARM64 switch, and the preset library](docs/images/metalbridge-0.6.2.png)
+<table>
+<tr>
+<td align="center"><b>3r1 MetalBridge Native</b></td>
+<td align="center"><b>3r1 MetalBridge ARM64</b></td>
+</tr>
+<tr>
+<td><img src="docs/images/metalbridge-0.7.0-native.png" width="100%" alt="MetalBridge Native"></td>
+<td><img src="docs/images/metalbridge-0.7.0-arm64.png" width="100%" alt="MetalBridge ARM64"></td>
+</tr>
+<tr>
+<td><img src="docs/images/metalbridge-0.7.0-native-settings.png" width="100%" alt="Native settings"></td>
+<td><img src="docs/images/metalbridge-0.7.0-arm64-settings.png" width="100%" alt="ARM64 settings"></td>
+</tr>
+</table>
 
-<sub>MetalBridge 0.6.2 with demo paths.</sub>
+<sub>3r1 MetalBridge 0.7.0 - Build 15</sub>
 
 </div>
 
