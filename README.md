@@ -27,6 +27,8 @@ macOS 27 or later · Six interface languages
 
 </div>
 
+**[Installation tutorial](TUTORIAL.md) | [Technical tests](TESTING.md)**
+
 ## 0.7.0 — Release overview
 
 **3r1 MetalBridge 0.7.0 Build 15** is available on GitHub Releases. Independent release validation remains ongoing.
