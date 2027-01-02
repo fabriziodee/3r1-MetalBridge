@@ -91,7 +91,7 @@ vice_has_fg4() {
 resolve_vice_profile() {
     local root=$1 entry name scale asset_dir fg drawable exact effective mode custom_scale custom_mode
     local config="$src/m1-max-quality.txt"
-    [[ -r "$config" ]] || fail error.scriptMissing 'The included MetalBridge Native preset is missing.'
+    [[ -r "$config" ]] || fail error.scriptMissing 'The included 3r1 MetalBridge Native preset is missing.'
     vice_graphics=()
     while IFS= read -r entry || [[ -n "$entry" ]]; do
         case "$entry" in ''|'#'*) continue ;; esac

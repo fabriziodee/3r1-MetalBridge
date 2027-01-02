@@ -100,9 +100,9 @@
 "error.gameFile" = "Choisissez un fichier .exe accessible en lecture.";
 "error.gameNotEngine" = "Choisissez l’exécutable de votre installation du jeu.";
 "error.pathBackslash" = "Le chemin contient une barre oblique inverse.";
-"error.viceMacEngine" = "Choisissez un dossier MetalBridge Native configuré.";
-"error.viceMacLaunch" = "MetalBridge Native s’est arrêté. Consultez %@.";
-"error.preparedEngine" = "Choisissez un dossier MetalBridge ARM64 configuré.";
+"error.viceMacEngine" = "Choisissez un dossier 3r1 MetalBridge Native configuré.";
+"error.viceMacLaunch" = "3r1 MetalBridge Native s’est arrêté. Consultez %@.";
+"error.preparedEngine" = "Choisissez un dossier 3r1 MetalBridge ARM64 configuré.";
 "error.wineMissing" = "Il manque Wine ARM64 dans le moteur.";
 "error.runtimeMissing" = "Il manque l’environnement d’exécution %@ dans le moteur.";
 "error.prewarmUnsupported" = "Ce moteur ne permet pas de préparer les shaders avant le lancement.";
@@ -117,17 +117,17 @@
 "error.recommendedProfile" = "La configuration Recommandée est absente du moteur.";
 "error.framegenUnsupported" = "Le moteur sélectionné ne prend pas en charge la génération d’images.";
 "error.framegen4Unsupported" = "La génération 4× nécessite un bridge Metal 4 compatible et MetalFX temporel.";
-"engine.install" = "Installer MetalBridge ARM64";
-"engine.use" = "Utiliser MetalBridge ARM64";
+"engine.install" = "Installer 3r1 MetalBridge ARM64";
+"engine.use" = "Utiliser 3r1 MetalBridge ARM64";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
 "engine.chooseToolkit" = "Sélectionnez le DMG du Game Porting Toolkit 4.0 bêta 4 ou ultérieur téléchargé chez Apple.";
 "engine.checking" = "Vérification du moteur inclus…";
-"engine.unpacking" = "Extraction du moteur MetalBridge ARM64…";
+"engine.unpacking" = "Extraction du moteur 3r1 MetalBridge ARM64…";
 "engine.addingToolkit" = "Importation des composants du kit Apple…";
 "engine.testing" = "Initialisation de Wine et test du moteur…";
-"engine.ready" = "MetalBridge ARM64 est installé et prêt.";
+"engine.ready" = "3r1 MetalBridge ARM64 est installé et prêt.";
 "error.toolkitInvalid" = "Choisissez un DMG compatible du Game Porting Toolkit téléchargé chez Apple.";
-"error.engineBundleMissing" = "Le paquet du moteur MetalBridge ARM64 est absent de cette version.";
+"error.engineBundleMissing" = "Le paquet du moteur 3r1 MetalBridge ARM64 est absent de cette version.";
 "error.engineBundleInvalid" = "Le contrôle d’intégrité du moteur inclus a échoué.";
 "error.engineSetupFailed" = "L’installation du moteur a échoué. Consultez Détails pour la sortie de l’installateur.";
 
@@ -135,7 +135,7 @@
 "preset.m1-max-performance.description" = "720p · génération 3× · décors lointains allégés";
 "preset.m1-max-detail.name" = "M1 Max Détail";
 "preset.m1-max-detail.description" = "936p · génération 3×";
-"preset.vicemac-standard.name" = "MetalBridge Standard";
+"preset.vicemac-standard.name" = "3r1 MetalBridge Standard";
 "preset.vicemac-standard.description" = "1080p · mise à l’échelle automatique";
 "vice.reset" = "Utiliser les valeurs du profil";
 "vice.picture" = "Image";
@@ -220,6 +220,6 @@
 "library.parameters" = "Paramètres";
 "library.engineMismatch" = "Sélectionnez le moteur correspondant pour appliquer ce préréglage.";
 "library.community" = "Parcourir les préréglages de la communauté";
-"engine.useNative" = "Utiliser MetalBridge Native";
+"engine.useNative" = "Utiliser 3r1 MetalBridge Native";
 "engine.folderSelected" = "Dossier du moteur sélectionné";
 "engine.openFolder" = "Ouvrir le dossier du moteur";

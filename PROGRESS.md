@@ -1,5 +1,39 @@
 # Engineering progress
 
+## 0.7.0 — Local development checkpoint, 2 January 2027
+
+3r1 MetalBridge Build 15 is in release preparation.
+
+| Measurement | Local result |
+| --- | ---: |
+| Historical Eco Speed mean FPS | 27.58 |
+| Lowest sampled window FPS | 24.93 |
+| Sampled frames | 8303 |
+| Sampled windows | 60 |
+| Worst observed frame time | 111 ms |
+| Sustained FPS target | 30 |
+
+Hardware: Apple M1 Max, 32 GB.
+Internal resolution: 960 x 540.
+Presentation resolution: 1920 x 1080.
+Frame generation: off.
+
+A later baseline measured 26.28 mean FPS.
+The experimental copy-back spans configuration measured
+25.61 mean FPS and was not promoted.
+
+The historical best result is not a guaranteed
+performance level of the final release.
+
+### Engineering status
+
+- Launcher preset and localization tests passed locally.
+- MultiFrame backend source candidate recovered.
+- Runtime modifications preserved in a local source backup.
+- Modified engine binaries identified by checksum comparison.
+- Full corresponding-source verification remains pending.
+- No independent reproduction or final release benchmark claimed.
+
 ## Wave 15.1 — 6 December 2026
 
 PR #48 is merged; Wave 15.1.7 recorded a short 8.77 visible FPS sample on M1 Max, not sustained gameplay. Wave 15.1.9 recorded 7.99 pooled FPS and 15.1.10 recorded 7.42 with BVH disabled. Wave 16 remains draft PR #54. Fresh build availability is unresolved (issue #51). See [current roadmap](ROADMAP.md) and [Wave 15 evidence](docs/graphics-wave15.md).

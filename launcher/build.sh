@@ -19,7 +19,8 @@ CLANG_MODULE_CACHE_PATH="$module_cache" swiftc -target arm64-apple-macos27.0 -pa
     "$src/LaunchPreset.swift" "$src/PresetLibrary.swift" \
     -o "$bundle/Contents/MacOS/MetalBridge"
 cp "$src/metalbridge.sh" "$src/profiles.sh" "$src/vice-profiles.sh" "$src/engine-overrides.sh" \
-    "$src/driver-messages.sh" "$src/m1-max-quality.txt" "$bundle/Contents/Resources/"
+    "$src/driver-messages.sh" "$src/m1-max-quality.txt" \
+    "$src/rush-arm64.sh" "$src/rush-report.py" "$src/rush-watchdog.py" "$bundle/Contents/Resources/"
 cp "$src/../NOTICE" "$bundle/Contents/Resources/"
 if [[ -n "$engine_archive" ]]; then
     package="$src/engine-package.plist"

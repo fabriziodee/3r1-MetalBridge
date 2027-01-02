@@ -62,18 +62,60 @@ resolve_profile() {
     esac
     graphics+=("VICTORY_OUTPUT=$output" "VICTORY_UI_SIZE=$ui_size")
     [[ -z "$render" ]] || graphics+=("VICTORY_FFX_SCALE=$render")
-    if [[ $framegen == on || ( $framegen == auto && $preset == recommended ) ]]; then
+    if [[ $framegen == on || $framegen == 2 || $framegen == 3 || $framegen == 4 || ( $framegen == auto && $preset == recommended ) ]]; then
         [[ -r "$recommended" ]] && profile_value VICTORY_FRAMEGEN "$recommended" >/dev/null ||
             fail error.framegenUnsupported 'The selected engine does not support frame generation.'
         for key in VICTORY_FRAMEGEN VICTORY_FRAMEGEN_PACE VICTORY_FRAMEGEN_READY VICTORY_FRAMEGEN_EDGE VICTORY_FRAMEGEN_RIM; do
             append_profile_value "$key" "$recommended"
         done
     fi
+    case "$framegen" in
+        2|3|4)
+            filtered=()
+            for item in "${graphics[@]}"; do
+                case "$item" in
+                    VICTORY_FRAMEGEN=*|VICTORY_FRAMEGEN_FACTOR=*|VICTORY_FRAMEGEN_READY=*) ;;
+                    *) filtered+=("$item") ;;
+                esac
+            done
+
+            graphics=("${filtered[@]}")
+            graphics+=(
+                "VICTORY_FRAMEGEN=mvfg"
+                "VICTORY_FRAMEGEN_FACTOR=$framegen"
+                "VICTORY_FRAMEGEN_READY=1"
+            )
+            ;;
+    esac
+
     if [[ $dualsense == on || ( $dualsense == auto && $preset == recommended && $mouse == 0 ) ]]; then
         graphics+=(VICTORY_DUALSENSE=1 VICTORY_DS_TRIGGERS=1 VICTORY_DS_RUMBLE=1 VICTORY_DS_HAPTICS=1)
     fi
     if [[ $variant == diagnostics ]]; then
         graphics+=(VICTORY_METAL_CPU_TIMES=1 VICTORY_METAL_GPU_TIMES=1 VICTORY_METAL_QUEUE_STATS=1)
+    fi
+    # P07.9.8: Eco Speed performance defaults.
+    # Explicit user overrides retain precedence.
+    if [[ $preset == speed && $mouse == direct ]]; then
+        graphics+=(
+            VICTORY_COPY_BACK_SPANS=0
+            VICTORY_HEAP_SYNC_PAR_MIN=2048
+            VICTORY_HEAP_SYNC_SCRATCH=1
+            VICTORY_HEAP_SYNC_SMALL=1
+            VICTORY_METAL_ARGS_REUSE=1
+            VICTORY_METAL_ASYNC_RESIDENCY=1
+            VICTORY_METAL_COMPLETION_EARLY=1
+            VICTORY_METAL_HOLD_HEAP=1
+            VICTORY_METAL_HOLD_RELEASE=1
+            VICTORY_METAL_MERGE_PASSES=1
+            VICTORY_METAL_MESH_PULL_SORT=1
+            VICTORY_METAL_PRESENT_ONE_PASS=1
+            VICTORY_METAL_PULL_MERGE=1
+            VICTORY_METAL_RELEASE_BATCH=1
+            VICTORY_METAL_RESIDENCY_BATCH=1
+            VICTORY_METAL_SHARED_PSO=0
+            VICTORY_METAL_SUBMIT_AHEAD=1
+        )
     fi
     [[ $hdr != on ]] || graphics+=(VICTORY_HDR=1)
 }

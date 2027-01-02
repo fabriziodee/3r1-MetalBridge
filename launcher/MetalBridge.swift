@@ -197,7 +197,7 @@ struct Settings: Codable {
     }
 
     var engineName: String {
-        usesViceMac ? "MetalBridge Native" : "MetalBridge ARM64"
+        usesViceMac ? "3r1 MetalBridge Native" : "3r1 MetalBridge ARM64"
     }
 
     var engineOverrides: [String: String] {
@@ -440,7 +440,15 @@ final class Launcher: ObservableObject {
     }
 
     func runBenchmark() {
-        guard settings.usesViceMac else { return }
+        if !settings.usesViceMac {
+            run(.benchmark, arguments: [
+                "benchmark-arm64",
+                settings.engine,
+                settings.game,
+                "controller"
+            ], switches: [:], canSkip: false)
+            return
+        }
         run(.benchmark, arguments: ["benchmark", settings.engine, settings.game, "controller",
                                      "--benchmark-output", settings.benchmarkOutput, "--benchmark-route", settings.benchmarkRoute],
             switches: settings.benchmarkOverrides, canSkip: false)
@@ -654,6 +662,324 @@ final class Launcher: ObservableObject {
 
     func showBenchmarkResult() {
         if let url = benchmarkResultURL { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+    }
+
+
+    private func chooseSaveDirectory(_ title: String) -> URL? {
+        let panel = NSOpenPanel()
+        panel.title = title
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    private func saveAlert(_ title: String, _ message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.runModal()
+    }
+
+    private var persistentSaveDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/3r1 MetalBridge/MultiFrame-Persistent/saves")
+    }
+
+    private func validSaveDirectory(_ url: URL) -> Bool {
+        let fm = FileManager.default
+
+        guard let root = try? url.resourceValues(
+            forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+        ), root.isDirectory == true,
+           root.isSymbolicLink != true else { return false }
+
+        guard let entries = fm.enumerator(
+            at: url,
+            includingPropertiesForKeys: [
+                .isDirectoryKey,
+                .isSymbolicLinkKey,
+                .isRegularFileKey
+            ]
+        ) else { return false }
+
+        var found = false
+
+        for case let item as URL in entries {
+            guard let values = try? item.resourceValues(
+                forKeys: [
+                    .isDirectoryKey,
+                    .isSymbolicLinkKey,
+                    .isRegularFileKey
+                ]
+            ) else { return false }
+
+            if values.isSymbolicLink == true {
+                return false
+            }
+
+            if values.isDirectory != true &&
+               values.isRegularFile != true {
+                return false
+            }
+
+            let relative = String(
+                item.path.dropFirst(url.path.count + 1)
+            )
+
+            let parts = relative.split(separator: "/")
+
+            if parts.count >= 4,
+               parts[0] == "0009000000000001",
+               parts[1].lowercased() ==
+                   "00000000-0000-0000-0000-00007952987a",
+               parts[2].hasPrefix("SARC"),
+               values.isRegularFile == true {
+                found = true
+            }
+        }
+
+        return found
+    }
+
+    func openGameSaves() {
+        guard !busy else { return }
+
+        if let folder = chooseSaveDirectory(
+            "Select your game saves directory"
+        ) {
+            NSWorkspace.shared.open(folder)
+        }
+    }
+
+    private func verifySaveCopy(
+        _ source: URL, _ destination: URL
+    ) throws {
+        guard validSaveDirectory(source),
+              validSaveDirectory(destination) else {
+            throw NSError(
+                domain: "MetalBridge.Savegame",
+                code: 10,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Invalid savegame structure."
+                ]
+            )
+        }
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/diff")
+        process.arguments = ["-qr", source.path, destination.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        try process.run()
+        process.waitUntilExit()
+
+        guard process.terminationStatus == 0 else {
+            throw NSError(
+                domain: "MetalBridge.Savegame",
+                code: 11,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Savegame copy verification failed."
+                ]
+            )
+        }
+    }
+
+    private func gameProcessActive() -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        process.arguments = ["-if", "victory\\.exe|winmac\\.exe"]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus != 1
+        } catch {
+            return true
+        }
+    }
+
+    private func acquireSaveLock(_ url: URL) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/shlock")
+        process.arguments = [
+            "-f", url.path,
+            "-p", String(ProcessInfo.processInfo.processIdentifier)
+        ]
+
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        } catch {
+            return false
+        }
+    }
+
+    func manageSavegame(importing: Bool) {
+        guard !busy else { return }
+
+        guard !gameProcessActive() else {
+            saveAlert("Game running",
+                "Close the game before managing savegames.")
+            return
+        }
+
+        let saveLock = persistentSaveDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent("savegame.lock")
+
+        guard acquireSaveLock(saveLock) else {
+            saveAlert("Savegames busy",
+                "Another MetalBridge session is using the saves.")
+            return
+        }
+
+        defer {
+            try? FileManager.default.removeItem(at: saveLock)
+        }
+
+        guard !gameProcessActive() else {
+            saveAlert("Game running",
+                "Close the game before continuing.")
+            return
+        }
+
+        let fm = FileManager.default
+
+        guard let source = chooseSaveDirectory(
+            importing ? "Select savegame to import or restore"
+                      : "Select current game saves"
+        ) else { return }
+
+        guard validSaveDirectory(source) else {
+            saveAlert("Invalid savegame",
+                "No SARC save files were found.")
+            return
+        }
+
+        let backupRoot = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/3r1 MetalBridge/SaveBackups")
+
+        let stamp = UUID().uuidString
+        let backup = backupRoot.appendingPathComponent(stamp)
+
+        do {
+            try fm.createDirectory(
+                at: backupRoot,
+                withIntermediateDirectories: true
+            )
+
+            if !importing {
+                try fm.copyItem(at: source, to: backup)
+                try verifySaveCopy(source, backup)
+                saveAlert("Backup completed", backup.path)
+                return
+            }
+
+            let destination = persistentSaveDirectory
+
+            guard destination.standardizedFileURL.path ==
+                  destination.resolvingSymlinksInPath().path else {
+                saveAlert("Unsafe destination",
+                    "The persistent saves path contains a symbolic link.")
+                return
+            }
+
+            guard validSaveDirectory(destination) else {
+                saveAlert("Invalid destination",
+                    "Select an existing game saves directory.")
+                return
+            }
+
+            let src = source.resolvingSymlinksInPath()
+            let dst = destination.resolvingSymlinksInPath()
+
+            guard src != dst,
+                !src.path.hasPrefix(dst.path + "/"),
+                !dst.path.hasPrefix(src.path + "/") else {
+                saveAlert("Invalid selection",
+                    "Source and destination must be separate.")
+                return
+            }
+
+            let confirm = NSAlert()
+            confirm.messageText = "Import savegame?"
+            confirm.informativeText =
+                "Close the game completely before continuing. " +
+                "Your current saves will be backed up first."
+            confirm.addButton(withTitle: "Import")
+            confirm.addButton(withTitle: "Cancel")
+
+            guard confirm.runModal() == .alertFirstButtonReturn
+                else { return }
+
+            guard !gameProcessActive() else {
+                saveAlert("Game running",
+                    "Import cancelled to protect your saves.")
+                return
+            }
+
+            try fm.copyItem(at: dst, to: backup)
+            try verifySaveCopy(dst, backup)
+
+            let parent = dst.deletingLastPathComponent()
+            let staged = parent.appendingPathComponent(
+                ".save-import-" + stamp
+            )
+            let previous = parent.appendingPathComponent(
+                ".save-previous-" + stamp
+            )
+
+            try fm.copyItem(at: src, to: staged)
+            try verifySaveCopy(src, staged)
+
+            guard validSaveDirectory(staged) else {
+                try? fm.removeItem(at: staged)
+                throw NSError(domain: "MetalBridge.Savegame",
+                    code: 1)
+            }
+
+            try fm.moveItem(at: dst, to: previous)
+
+            do {
+                try fm.moveItem(at: staged, to: dst)
+            } catch {
+                let importError = error
+
+                do {
+                    try fm.moveItem(at: previous, to: dst)
+                } catch {
+                    throw NSError(
+                        domain: "MetalBridge.Savegame",
+                        code: 12,
+                        userInfo: [
+                            NSLocalizedDescriptionKey:
+                                "Automatic rollback failed. " +
+                                "Previous saves: " + previous.path +
+                                " | Verified backup: " + backup.path
+                        ]
+                    )
+                }
+
+                throw importError
+            }
+
+            saveAlert("Savegame imported",
+                "Backup: " + backup.path +
+                "\nPrevious saves: " + previous.path)
+
+        } catch {
+            saveAlert("Savegame operation failed",
+                error.localizedDescription)
+        }
     }
 
     func openFolder(logs: Bool) {
