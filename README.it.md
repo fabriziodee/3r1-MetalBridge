@@ -66,7 +66,7 @@ L’installazione locale della Build 15 e il controllo di avvio del bridge Metal
 
 ## Valutazione indipendente
 
-MetalBridge accoglie valutazioni riproducibili di [MetalWatch VI](https://metalwatch-vi.github.io/) e della community Apple Silicon. Rendering nativo e presentazione interpolata sono riportati separatamente. Il checkpoint Eco Speed non è direttamente confrontabile con Rush Hour.
+MetalBridge accoglie valutazioni riproducibili della community Apple Silicon. Rendering nativo e presentazione interpolata sono riportati separatamente. Il checkpoint Eco Speed non è direttamente confrontabile con Rush Hour.
 
 525 test tecnici selezionati superati sul precedente candidato RC1 ricompilato: validazione riportata dagli sviluppatori, non una prova indipendente di gameplay prolungato.
 
