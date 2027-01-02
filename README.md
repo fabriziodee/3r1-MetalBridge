@@ -4,7 +4,7 @@
 
 MetalBridge launcher and engines for Apple Silicon.
 
-**[Download 0.6.2 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.2/3r1-MetalBridge-0.6.2-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.2) · [Italiano](README.it.md)
+**[Download 0.7.0 for macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-0.7.0-macOS-arm64.zip)** · [Release notes](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.7.0) · [Italiano](README.it.md)
 
 macOS 27 or later · Six interface languages
 
@@ -14,9 +14,9 @@ macOS 27 or later · Six interface languages
 
 </div>
 
-## 0.7.0 — Development preview
+## 0.7.0 — Release overview
 
-**3r1 MetalBridge 0.7.0, Build 15** is undergoing local validation.
+**3r1 MetalBridge 0.7.0** is available on GitHub Releases. Independent release validation remains ongoing.
 
 - Independent rendering and presentation resolutions.
 - Experimental 3r1 MetalBridge MultiFrame: 2x, 3x and 4x.
@@ -43,12 +43,18 @@ These are historical local development measurements,
 not an independently reproduced benchmark of the final release.
 Rush Hour results are measured separately.
 
-The current stable download remains 0.6.2.
-The modified engine package is pending corresponding-source
-verification and final validation.
+The release includes ARM64 launcher and engine packages, a corresponding-source archive and SHA-256 manifests. Distribution metadata is available on the [release page](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.7.0). The archives have not been independently audited here.
 
 [Development progress](PROGRESS.md) |
 [Roadmap](ROADMAP.md)
+
+## Independent evaluation
+
+MetalBridge welcomes reproducible evaluation by [MetalWatch VI](https://metalwatch-vi.github.io/) and the Apple Silicon community. Native rendering and interpolated presentation are reported separately. The Eco Speed checkpoint above must not be compared directly with the higher-resolution Rush Hour workload.
+
+The release notes report 525 selected technical tests passed; this is developer-reported validation, not an independent gameplay endurance result.
+
+[Benchmark methodology](BENCHMARKS.md) · [Hardware validation](COMPATIBILITY.md) · [Release history](CHANGELOG.md) · [Release checksums](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/SHA256SUMS.txt)
 
 ## Quick start
 
