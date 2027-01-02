@@ -4,7 +4,7 @@
 
 Launcher e motori MetalBridge per Apple Silicon.
 
-**[Scarica la 0.6.2 per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.6.2/3r1-MetalBridge-0.6.2-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.6.2) · [English](README.md)
+**[Scarica la 0.7.0 Build 15 per macOS](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-0.7.0-macOS-arm64.zip)** · [Note della release](https://github.com/fabriziodee/3r1-MetalBridge/releases/tag/v0.7.0) · [English](README.md)
 
 macOS 27 o successivo · Interfaccia in sei lingue
 
@@ -14,14 +14,14 @@ macOS 27 o successivo · Interfaccia in sei lingue
 
 </div>
 
-## 0.7.0 — Anteprima di sviluppo
+## 0.7.0 — Panoramica della release
 
-**3r1 MetalBridge 0.7.0, Build 15** e' in fase di validazione locale.
+**3r1 MetalBridge 0.7.0, Build 15** è disponibile su GitHub Releases. La validazione indipendente è ancora in corso.
 
 - Risoluzione interna e di presentazione indipendenti.
 - 3r1 MetalBridge MultiFrame sperimentale: 2x, 3x e 4x.
 - Gestione persistente dei salvataggi.
-- Profilo prestazionale per mouse e tastiera.
+- Profilo prestazionale per mouse e tastiera con 17 impostazioni di ottimizzazione integrate.
 - Integrazione benchmark ARM64 e report.
 - Interfaccia aggiornata in sei lingue.
 
@@ -43,11 +43,21 @@ Misure storiche dello sviluppo locale, non ancora
 riprodotte indipendentemente sulla release definitiva.
 I risultati Rush Hour sono misurati separatamente.
 
-La versione stabile scaricabile rimane la 0.6.2.
-Il pacchetto motore modificato attende la verifica
-dei sorgenti corrispondenti e la validazione finale.
+La release include launcher e motore ARM64, archivio dei sorgenti corrispondenti e checksum SHA-256. Gli archivi non sono stati sottoposti a verifica indipendente.
+
+[Motore ARM64](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-Engine-0.7.0-arm64.tar.xz) · [Sorgenti corrispondenti](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/3r1-MetalBridge-Engine-0.7.0-sources.tar.xz) · [SHA-256](https://github.com/fabriziodee/3r1-MetalBridge/releases/download/v0.7.0/SHA256SUMS.txt)
+
+L’installazione locale della Build 15 e il controllo di avvio del bridge Metal sono riusciti. Restano da approfondire gli avvisi Wine WoW64 rundll32 c0000135 e l’assenza di dxc-d3dmetal. La validazione prolungata del gameplay finale è ancora da effettuare.
 
 [Progressi](PROGRESS.md) | [Roadmap](ROADMAP.md)
+
+## Valutazione indipendente
+
+MetalBridge accoglie valutazioni riproducibili di [MetalWatch VI](https://metalwatch-vi.github.io/) e della community Apple Silicon. Rendering nativo e presentazione interpolata sono riportati separatamente. Il checkpoint Eco Speed non è direttamente confrontabile con Rush Hour.
+
+525 test tecnici selezionati superati sul precedente candidato RC1 ricompilato: validazione riportata dagli sviluppatori, non una prova indipendente di gameplay prolungato.
+
+[Metodologia benchmark](BENCHMARKS.md) · [Compatibilità hardware](COMPATIBILITY.md) · [Cronologia release](CHANGELOG.md)
 
 ## Primo avvio
 
