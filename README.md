@@ -14,6 +14,42 @@ macOS 27 or later · Six interface languages
 
 </div>
 
+## 0.7.0 — Development preview
+
+**3r1 MetalBridge 0.7.0, Build 15** is undergoing local validation.
+
+- Independent rendering and presentation resolutions.
+- Experimental 3r1 MetalBridge MultiFrame: 2x, 3x and 4x.
+- Persistent savegame management.
+- Mouse and keyboard performance profile.
+- ARM64 benchmark integration and reporting.
+- Updated launcher interface in six languages.
+
+### Local performance checkpoint
+
+| Metric | Result |
+| --- | --- |
+| Hardware | Apple M1 Max, 32 GB |
+| Preset | Eco Speed |
+| Internal resolution | 960 x 540 |
+| Output resolution | 1920 x 1080 |
+| Frame generation | Off |
+| Historical mean FPS | 27.58 |
+| Lowest sampled window | 24.93 FPS |
+| Sampled frames | 8,303 |
+| Target | Sustained 30 FPS |
+
+These are historical local development measurements,
+not an independently reproduced benchmark of the final release.
+Rush Hour results are measured separately.
+
+The current stable download remains 0.6.2.
+The modified engine package is pending corresponding-source
+verification and final validation.
+
+[Development progress](PROGRESS.md) |
+[Roadmap](ROADMAP.md)
+
 ## Quick start
 
 1. Extract the ZIP, move **3r1 MetalBridge.app** to **Applications**, and open it on an Apple Silicon Mac.

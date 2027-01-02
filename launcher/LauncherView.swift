@@ -134,6 +134,14 @@ struct LauncherView: View {
             HStack(alignment: .top, spacing: 22) {
                 signal(t("hero.render"), sizeText(launcher.profile?.render), symbol: "square.dashed")
                 signal(t("video.output"), sizeText(launcher.profile?.output), symbol: "display")
+                if !launcher.settings.usesViceMac {
+                    signal(
+                        "Presentazione Metal",
+                        launcher.profile == nil ? "—" :
+                            (launcher.resolvedLaunch["VICTORY_PRESENT_RESOLUTION"] ?? "Retina"),
+                        symbol: "rectangle.inset.filled"
+                    )
+                }
                 if let profile = launcher.profile, let fg = profile.frameGeneration {
                     signal(t("advanced.framegen"), fg == "off" ? t("option.off") : "\(fg)×", symbol: "square.stack.3d.up")
                 }
@@ -249,6 +257,21 @@ struct LauncherView: View {
                 .overlay {
                     RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.10))
                 }
+            } else {
+                Button {
+                    launcher.runBenchmark()
+                } label: {
+                    HStack {
+                        Image(systemName: "flag.checkered")
+                        Text("Rush Hour ARM64")
+                        Spacer()
+                        Text("150 s / 1080p")
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(12)
+                }
+                .controlSize(.regular)
+                .disabled(launcher.busy || !launcher.settings.hasPaths)
             }
         }
     }
@@ -511,7 +534,80 @@ struct LauncherView: View {
                     Text(t("advanced.diagnosticsDescription"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                triState(t("advanced.framegen"), selection: $launcher.settings.framegen)
+                Picker(t("advanced.framegen"),
+       selection: $launcher.settings.framegen) {
+    Text("Off").tag("off")
+    Text("Auto").tag("auto")
+    Text("2x").tag("2")
+    Text("3x").tag("3")
+    Text("4x").tag("4")
+}
+.pickerStyle(.segmented)
+                Toggle("HUD FPS", isOn: Binding(
+                    get: {
+                        launcher.settings.engineOverrides["VICTORY_METAL_FPS_OVERLAY"] != "0"
+                    },
+                    set: { value in
+                        launcher.settings.engineOverrides["VICTORY_METAL_FPS_OVERLAY"] = value ? "1" : "0"
+                    }
+                ))
+
+                Picker("Render resolution", selection: Binding(
+                    get: {
+                        launcher.settings.engineOverrides["VICTORY_FFX_SCALE"] ?? ""
+                    },
+                    set: { value in
+                        launcher.settings.engineOverrides["VICTORY_FFX_SCALE"] = value.isEmpty ? nil : value
+                    }
+                )) {
+                    Text("Auto").tag("")
+                    ForEach(["896x504", "960x540", "1280x720", "1600x900", "1920x1080"], id: \.self) {
+                        Text($0).tag($0)
+                    }
+                }
+
+                Picker("Output motore", selection: Binding(
+                    get: {
+                        launcher.settings.engineOverrides["VICTORY_OUTPUT"] ?? ""
+                    },
+                    set: { value in
+                        launcher.settings.engineOverrides["VICTORY_OUTPUT"] = value.isEmpty ? nil : value
+                    }
+                )) {
+                    Text("Auto").tag("")
+                    Text("720p").tag("1280x720")
+                    Text("936p").tag("1664x936")
+                    Text("1080p").tag("1920x1080")
+                }
+
+                Picker("Presentazione Metal", selection: Binding(
+                    get: {
+                        launcher.settings.engineOverrides["VICTORY_PRESENT_RESOLUTION"] ?? "retina"
+                    },
+                    set: { value in
+                        launcher.settings.engineOverrides["VICTORY_PRESENT_RESOLUTION"] = value
+                    }
+                )) {
+                    Text("Retina automatica").tag("retina")
+                    Text("Full HD 1080p").tag("1920x1080")
+                    Text("QHD 1440p").tag("2560x1440")
+                    Text("4K UHD 2160p").tag("3840x2160")
+                }
+
+                Picker("Frame Generation FPS limit", selection: Binding(
+                    get: {
+                        launcher.settings.engineOverrides["VICTORY_FRAMEGEN_MAX"] ?? ""
+                    },
+                    set: { value in
+                        launcher.settings.engineOverrides["VICTORY_FRAMEGEN_MAX"] = value.isEmpty ? nil : value
+                    }
+                )) {
+                    Text("Auto").tag("")
+                    ForEach(["30", "40", "60", "90", "120"], id: \.self) {
+                        Text($0 + " FPS").tag($0)
+                    }
+                }
+
                 triState(t("advanced.hdr"), selection: $launcher.settings.hdr)
                 triState(t("advanced.dualsense"), selection: $launcher.settings.dualsense)
                     .disabled(launcher.settings.input == "mouse")
@@ -526,7 +622,22 @@ struct LauncherView: View {
             Text(t("advanced.hdrDescription"))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button(t("button.saves")) { launcher.openFolder(logs: false) }
+                Menu("Savegames") {
+    Button("Import Savegame...") {
+        launcher.manageSavegame(importing: true)
+    }
+    Button("Backup Current Save...") {
+        launcher.manageSavegame(importing: false)
+    }
+    Button("Restore Savegame...") {
+        launcher.manageSavegame(importing: true)
+    }
+    Divider()
+    Button("Open Saves Folder...") {
+        launcher.openGameSaves()
+    }
+}
+.disabled(launcher.busy)
                 Button(t("expert.title"), action: showExpertSettings)
                 .disabled(launcher.settings.engine.isEmpty)
                 Spacer()
@@ -534,7 +645,7 @@ struct LauncherView: View {
             }
         }
         .padding(24)
-        .frame(width: 460)
+        .frame(width: 620)
     }
 
     private var viceMacSheet: some View {

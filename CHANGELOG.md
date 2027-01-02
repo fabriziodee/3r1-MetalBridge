@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.7.0 — Build 15 (unreleased)
+
+### Launcher
+- Updated 3r1 MetalBridge product branding.
+- Added experimental MultiFrame factor selection.
+- Added independent presentation resolution controls.
+- Updated persistent savegame management.
+- Extended ARM64 benchmark integration.
+- Updated six localization catalogs.
+
+### Engine development
+- Recovered MultiFrame backend source candidate.
+- Preserved local runtime and input modifications.
+- Added an Eco Speed mouse and keyboard parameter profile.
+- Preserved experimental switches and existing fallback paths.
+
+### Validation
+- Local preset matrix and localization checks passed.
+- Recovered source backup checksums passed.
+- Engine binary comparison completed.
+- Corresponding-source verification, clean rebuild,
+  final gameplay validation and independent reproduction remain open.
+
 ## 0.6.1
 
 - Added opt-in pairing for compatible indirect mesh draws on Metal 4.

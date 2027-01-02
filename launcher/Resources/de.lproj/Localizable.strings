@@ -100,8 +100,8 @@
 "error.gameFile" = "Wähle eine lesbare .exe-Datei aus.";
 "error.gameNotEngine" = "Wähle die ausführbare Datei deiner Spielinstallation aus.";
 "error.pathBackslash" = "Der Pfad enthält einen umgekehrten Schrägstrich.";
-"error.viceMacEngine" = "Wähle einen eingerichteten MetalBridge-Native-Ordner.";
-"error.viceMacLaunch" = "MetalBridge Native wurde beendet. Siehe %@.";
+"error.viceMacEngine" = "Wähle einen eingerichteten 3r1 MetalBridge Native-Ordner.";
+"error.viceMacLaunch" = "3r1 MetalBridge Native wurde beendet. Siehe %@.";
 "error.preparedEngine" = "Wähle einen eingerichteten MetalBridge-ARM64-Ordner.";
 "error.wineMissing" = "In der Engine fehlt ARM64-Wine.";
 "error.runtimeMissing" = "In der Engine fehlt die %@-Laufzeit.";
@@ -117,17 +117,17 @@
 "error.recommendedProfile" = "In der Engine fehlt die empfohlene Konfiguration.";
 "error.framegenUnsupported" = "Die gewählte Engine unterstützt keine Frame-Generierung.";
 "error.framegen4Unsupported" = "4× Frame Generation benötigt eine kompatible Metal-4-Bridge und MetalFX Temporal.";
-"engine.install" = "MetalBridge ARM64 installieren";
-"engine.use" = "MetalBridge ARM64 verwenden";
+"engine.install" = "3r1 MetalBridge ARM64 installieren";
+"engine.use" = "3r1 MetalBridge ARM64 verwenden";
 "engine.appleToolkit" = "Apple Game Porting Toolkit";
 "engine.chooseToolkit" = "Wähle das von Apple geladene DMG von Game Porting Toolkit 4.0 Beta 4 oder neuer aus.";
 "engine.checking" = "Mitgelieferte Engine wird geprüft…";
-"engine.unpacking" = "Die MetalBridge ARM64-Engine wird entpackt…";
+"engine.unpacking" = "Die 3r1 MetalBridge ARM64-Engine wird entpackt…";
 "engine.addingToolkit" = "Komponenten aus dem Apple-Toolkit werden importiert…";
 "engine.testing" = "Wine wird initialisiert und die Engine geprüft…";
-"engine.ready" = "MetalBridge ARM64 ist installiert und bereit.";
+"engine.ready" = "3r1 MetalBridge ARM64 ist installiert und bereit.";
 "error.toolkitInvalid" = "Wähle ein kompatibles, von Apple geladenes Game Porting Toolkit-DMG aus.";
-"error.engineBundleMissing" = "In dieser Version fehlt das MetalBridge ARM64-Engine-Paket.";
+"error.engineBundleMissing" = "In dieser Version fehlt das 3r1 MetalBridge ARM64-Engine-Paket.";
 "error.engineBundleInvalid" = "Die Integritätsprüfung der mitgelieferten Engine ist fehlgeschlagen.";
 "error.engineSetupFailed" = "Die Engine-Installation ist fehlgeschlagen. Öffne die Details für die Installationsausgabe.";
 
@@ -135,7 +135,7 @@
 "preset.m1-max-performance.description" = "720p · 3× Frame-Generierung · weniger Details in der Ferne";
 "preset.m1-max-detail.name" = "M1 Max Details";
 "preset.m1-max-detail.description" = "936p · 3× Frame-Generierung";
-"preset.vicemac-standard.name" = "MetalBridge Standard";
+"preset.vicemac-standard.name" = "3r1 MetalBridge Standard";
 "preset.vicemac-standard.description" = "1080p · automatische Skalierung";
 "vice.reset" = "Profilwerte verwenden";
 "vice.picture" = "Bild";
@@ -220,6 +220,6 @@
 "library.parameters" = "Parameter";
 "library.engineMismatch" = "Wähle die passende Engine aus, um dieses Profil anzuwenden.";
 "library.community" = "Community-Profile ansehen";
-"engine.useNative" = "MetalBridge Native verwenden";
+"engine.useNative" = "3r1 MetalBridge Native verwenden";
 "engine.folderSelected" = "Engine-Ordner ausgewählt";
 "engine.openFolder" = "Engine-Ordner öffnen";

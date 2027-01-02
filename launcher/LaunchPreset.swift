@@ -117,7 +117,7 @@ struct LaunchPreset: Codable, Identifiable {
         guard let opts = victory, viceMac == nil, peripherals == nil else { return false }
         return ["controller", "mouse"].contains(opts.input) && ["series-s", "series-x"].contains(opts.console)
             && radio.contains(opts.hdr) && radio.contains(opts.dualsense)
-            && radio.contains(opts.framegen)
+            && ["auto", "off", "on", "2", "3", "4"].contains(opts.framegen)
             && ["standard", "stable", "diagnostics"].contains(opts.variant)
             && ["1280x720", "1664x936", "1920x1080", "2560x1440", "3840x2160"].contains(opts.output)
             && ["0.5", "0.58", "0.666667", "0.75", "1"].contains(opts.render)

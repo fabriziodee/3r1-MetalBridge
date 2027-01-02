@@ -2,15 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>version</key>
-  <string>0.6.0</string>
-  <key>archive</key>
-  <string>3r1-MetalBridge-ARM64-0.6.0.tar.xz</string>
-  <key>sha256</key>
-  <string>5cf2ebf9ce78e4536f4ffe72a9976824151ed72406b10796a91d5fb5bbb97ea6</string>
-  <key>installerSHA256</key>
-  <string>522a7adcf1f54adbc625b9a82c69840ef507badee94adaf632b7fd50354d808a</string>
-  <key>directory</key>
-  <string>victory-0.6.0-5cf2ebf9ce78</string>
+	<key>archive</key>
+	<string>3r1-MetalBridge-ARM64-0.7.0.tar.xz</string>
+	<key>directory</key>
+	<string>0.7.0-arm64</string>
+	<key>installerSHA256</key>
+	<string>522a7adcf1f54adbc625b9a82c69840ef507badee94adaf632b7fd50354d808a</string>
+	<key>sha256</key>
+	<string>780b505dc3b5de27ae1addf630d2d15a66bb49891afb3c0a871f364d3f0dbf03</string>
+	<key>version</key>
+	<string>0.7.0</string>
 </dict>
 </plist>

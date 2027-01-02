@@ -1,5 +1,32 @@
 # Engineering roadmap
 
+## 0.7.0 — Active priorities
+
+| Milestone | Status |
+| --- | --- |
+| Launcher integration | Local tests passed |
+| Product branding | Updated locally |
+| Source recovery | Backup verified |
+| Engine reproducibility | Pending |
+| MultiFrame 2x / 3x / 4x | Experimental |
+| Persistent savegames | Final validation pending |
+| Sustained 30 FPS without FG | Open |
+| Final release packaging | Pending |
+| Independent hardware validation | Pending |
+| Public benchmark evidence | Pending |
+
+### Performance acceptance
+
+1. Preserve the existing working configuration.
+2. Repeat matched-route tests with frame generation disabled.
+3. Measure native FPS, frame times and memory pressure.
+4. Verify visual correctness and responsive input.
+5. Establish sustained 30 FPS without regressions.
+6. Measure generated frames separately from rendered frames.
+7. Publish sanitized, reproducible benchmark evidence.
+
+Historical research gates below remain preserved.
+
 Updated 2026-12-06 — Wave 15.1 public baseline.
 
 | Gate | State | Exit evidence |

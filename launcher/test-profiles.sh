@@ -29,6 +29,30 @@ check() {
     expected=$(printf '%s\t%s\t%s' "$3" "$4" "$5")
     [[ "$actual" == "$expected" ]] || fail "$preset: $actual ($expected)"
 }
+mouse=direct
+check speed 34359738368 1664x936 896x504 zverdvd_eco
+has VICTORY_COPY_BACK_SPANS=0 || fail 'Missing VICTORY_COPY_BACK_SPANS'
+has VICTORY_HEAP_SYNC_PAR_MIN=2048 || fail 'Missing VICTORY_HEAP_SYNC_PAR_MIN'
+has VICTORY_HEAP_SYNC_SCRATCH=1 || fail 'Missing VICTORY_HEAP_SYNC_SCRATCH'
+has VICTORY_HEAP_SYNC_SMALL=1 || fail 'Missing VICTORY_HEAP_SYNC_SMALL'
+has VICTORY_METAL_ARGS_REUSE=1 || fail 'Missing VICTORY_METAL_ARGS_REUSE'
+has VICTORY_METAL_ASYNC_RESIDENCY=1 || fail 'Missing VICTORY_METAL_ASYNC_RESIDENCY'
+has VICTORY_METAL_COMPLETION_EARLY=1 || fail 'Missing VICTORY_METAL_COMPLETION_EARLY'
+has VICTORY_METAL_HOLD_HEAP=1 || fail 'Missing VICTORY_METAL_HOLD_HEAP'
+has VICTORY_METAL_HOLD_RELEASE=1 || fail 'Missing VICTORY_METAL_HOLD_RELEASE'
+has VICTORY_METAL_MERGE_PASSES=1 || fail 'Missing VICTORY_METAL_MERGE_PASSES'
+has VICTORY_METAL_MESH_PULL_SORT=1 || fail 'Missing VICTORY_METAL_MESH_PULL_SORT'
+has VICTORY_METAL_PRESENT_ONE_PASS=1 || fail 'Missing VICTORY_METAL_PRESENT_ONE_PASS'
+has VICTORY_METAL_PULL_MERGE=1 || fail 'Missing VICTORY_METAL_PULL_MERGE'
+has VICTORY_METAL_RELEASE_BATCH=1 || fail 'Missing VICTORY_METAL_RELEASE_BATCH'
+has VICTORY_METAL_RESIDENCY_BATCH=1 || fail 'Missing VICTORY_METAL_RESIDENCY_BATCH'
+has VICTORY_METAL_SHARED_PSO=0 || fail 'Missing VICTORY_METAL_SHARED_PSO'
+has VICTORY_METAL_SUBMIT_AHEAD=1 || fail 'Missing VICTORY_METAL_SUBMIT_AHEAD'
+check balanced 34359738368 1664x936 1024x576 zverdvd_eco
+! has VICTORY_METAL_SHARED_PSO=0 || fail 'Speed defaults leaked.'
+mouse=0
+check speed 34359738368 1664x936 896x504 zverdvd_eco
+! has VICTORY_METAL_SHARED_PSO=0 || fail 'Mouse defaults leaked.'
 check speed 34359738368 1664x936 896x504 zverdvd_eco
 ! has VICTORY_FRAMEGEN=mvfg || fail 'Speed must default to no frame generation.'
 check balanced 34359738368 1664x936 1024x576 zverdvd_eco
