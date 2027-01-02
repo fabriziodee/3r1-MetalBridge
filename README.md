@@ -67,7 +67,7 @@ Local installation of Build 15 and the Metal bridge startup check succeeded. Win
 
 ## Independent evaluation
 
-MetalBridge welcomes reproducible evaluation by [MetalWatch VI](https://metalwatch-vi.github.io/) and the Apple Silicon community. Native rendering and interpolated presentation are reported separately. The Eco Speed checkpoint above must not be compared directly with the higher-resolution Rush Hour workload.
+MetalBridge welcomes reproducible evaluation by the Apple Silicon community. Native rendering and interpolated presentation are reported separately. The Eco Speed checkpoint above must not be compared directly with the higher-resolution Rush Hour workload.
 
 The release notes report 525 selected technical tests passed on the preceding rebuilt RC1 candidate; this is developer-reported validation, not an independent gameplay endurance result.
 
